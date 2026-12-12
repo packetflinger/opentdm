@@ -3354,7 +3354,7 @@ void TDM_LoadSmartMapLists(void) {
         return;
     }
 
-    for (int i = 0;; i++) {
+    for (;;) {
         ret = fgets(entry, sizeof(entry), fp);
         if (ret == NULL) {
             break;
