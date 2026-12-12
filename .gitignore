@@ -4,3 +4,4 @@
 /game*.dll
 /tags
 /TAGS
+/.settings/*
