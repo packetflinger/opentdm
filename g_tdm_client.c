@@ -151,7 +151,7 @@ void JoinedTeam(edict_t *ent, qboolean reconnected, qboolean notify) {
  */
 edict_t *TDM_PlayerNameToEntity(const char *name) {
     int count = 0;
-    edict_t *ent, *found;
+    edict_t *ent, *found = NULL;
 
     FOREACH_CLIENT(ent) {
         if (!ent->inuse) {
