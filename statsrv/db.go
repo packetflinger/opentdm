@@ -36,6 +36,7 @@ type Player struct {
 	Name               *string `json:"name"`
 	StatsID            *string `json:"stats_id"`
 	Team               string  `json:"team"`
+	Ping               int     `json:"ping"`
 	Kills              int     `json:"kills"`
 	Deaths             int     `json:"deaths"`
 	Suicides           int     `json:"suicides"`
@@ -80,7 +81,25 @@ func openDB(path string) (*sql.DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("creating schema: %w", err)
 	}
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrating schema: %w", err)
+	}
 	return db, nil
+}
+
+// migrate adds columns that schema.sql's CREATE TABLE IF NOT EXISTS can't add
+// to a database made by an older statsrv.
+func migrate(db *sql.DB) error {
+	var n int
+	err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('players')
+		WHERE name = 'ping'`).Scan(&n)
+	if err != nil || n > 0 {
+		return err
+	}
+	// existing rows get the default, 0
+	_, err = db.Exec(`ALTER TABLE players ADD COLUMN ping INTEGER NOT NULL DEFAULT 0`)
+	return err
 }
 
 // insertMatch stores m and its players, items and spectators, returning the
@@ -107,10 +126,10 @@ func insertMatch(db *sql.DB, m *Match) (int64, error) {
 
 	for _, p := range m.Players {
 		res, err := tx.Exec(`INSERT INTO players (match_id, name, stats_id, team,
-			kills, deaths, suicides, team_kills, telefrags, damage_dealt,
+			ping, kills, deaths, suicides, team_kills, telefrags, damage_dealt,
 			damage_received, team_damage_dealt, team_damage_received)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			matchID, p.Name, p.StatsID, p.Team, p.Kills, p.Deaths, p.Suicides,
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			matchID, p.Name, p.StatsID, p.Team, p.Ping, p.Kills, p.Deaths, p.Suicides,
 			p.TeamKills, p.Telefrags, p.DamageDealt, p.DamageReceived,
 			p.TeamDamageDealt, p.TeamDamageReceived)
 		if err != nil {
@@ -185,7 +204,7 @@ func matchesSince(db *sql.DB, since string, limit int) ([]*Match, error) {
 
 	// players and their items, in the order they were posted
 	rows, err = db.Query(`SELECT p.id, p.match_id, p.name, p.stats_id, p.team,
-		p.kills, p.deaths, p.suicides, p.team_kills, p.telefrags,
+		p.ping, p.kills, p.deaths, p.suicides, p.team_kills, p.telefrags,
 		p.damage_dealt, p.damage_received, p.team_damage_dealt,
 		p.team_damage_received
 		FROM players p WHERE p.match_id IN `+in+` ORDER BY p.id`, ids...)
@@ -203,7 +222,7 @@ func matchesSince(db *sql.DB, since string, limit int) ([]*Match, error) {
 		var playerID, matchID int64
 		p := Player{Items: []Item{}}
 		err := rows.Scan(&playerID, &matchID, &p.Name, &p.StatsID, &p.Team,
-			&p.Kills, &p.Deaths, &p.Suicides, &p.TeamKills, &p.Telefrags,
+			&p.Ping, &p.Kills, &p.Deaths, &p.Suicides, &p.TeamKills, &p.Telefrags,
 			&p.DamageDealt, &p.DamageReceived, &p.TeamDamageDealt,
 			&p.TeamDamageReceived)
 		if err != nil {

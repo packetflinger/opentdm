@@ -203,6 +203,7 @@ curl 'http://localhost:47910/stats?since=2026-10-01&token=readme'
           "name": "player",
           "stats_id": "...",
           "team": "home",
+          "ping": 45,
           "kills": 10,
           "...": "...",
           "items": [
@@ -225,7 +226,8 @@ matches at exactly that time, so skip any `id` you already have.
 `schema.sql` defines four tables:
 
 - `matches`: one row per match.
-- `players`: each player in a match.
+- `players`: each player in a match. `ping` is 0 for matches stored before
+  game servers sent it.
 - `player_items`: each player's weapon and item stats.
 - `spectators`: who was watching.
 

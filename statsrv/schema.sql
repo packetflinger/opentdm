@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS players (
     name                 TEXT,
     stats_id             TEXT,
     team                 TEXT    NOT NULL,  -- "home" or "away"
+    ping                 INTEGER NOT NULL DEFAULT 0,  -- 0 for matches stored before ping was sent
     kills                INTEGER NOT NULL,
     deaths               INTEGER NOT NULL,
     suicides             INTEGER NOT NULL,

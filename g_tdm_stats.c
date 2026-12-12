@@ -1584,8 +1584,16 @@ static void JSON_AppendItemStats(jsonbuf_t *b, matchinfo_t *m_info,
 static void JSON_AppendPlayerStats(jsonbuf_t *b, matchinfo_t *m_info,
         teamplayer_t *p) {
     unsigned dealt, recvd;
-    int i;
+    int i, ping;
     qboolean first;
+
+    // same as the scoreboard: live ping if still connected, else the one
+    // recorded when they joined the match
+    if (p->client) {
+        ping = TDM_PingHandicap(p->client->client->ping);
+    } else {
+        ping = p->ping;
+    }
 
     dealt = recvd = 0;
     for (i = TDMG_BLASTER; i < TDMG_MAX; i++) {
@@ -1598,6 +1606,7 @@ static void JSON_AppendPlayerStats(jsonbuf_t *b, matchinfo_t *m_info,
     JSON_Append(b, ",\"stats_id\":");
     JSON_AppendString(b, p->stats_id);
     JSON_Append(b, ",\"team\":\"%s\"", (p->team == TEAM_A) ? "home" : "away");
+    JSON_Append(b, ",\"ping\":%d", ping);
     JSON_Append(b, ",\"kills\":%u,\"deaths\":%u,\"suicides\":%u"
             ",\"team_kills\":%u,\"telefrags\":%u"
             ",\"damage_dealt\":%u,\"damage_received\":%u"
