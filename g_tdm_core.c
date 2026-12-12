@@ -445,6 +445,8 @@ void TDM_BeginMatch(void) {
  */
 char* TDM_ScoreBoardString(edict_t *ent) {
     char entry[1024];
+    // team/map header lines, small enough that gcc can see they fit in string
+    char header[128];
     static char string[1024];
     int len;
     int i, j, k;
@@ -592,21 +594,21 @@ char* TDM_ScoreBoardString(edict_t *ent) {
         // print more info into old scoreboard
         // ent is NULL only when we request the scoreboard for preserving
         if (!ent) {
-            sprintf(entry, "oldscoreboard: %s", level.mapname);
+            snprintf(header, sizeof(header), "oldscoreboard: %s", level.mapname);
             sprintf(string + strlen(string), "xv %d yv 24 string2 \"%s\" ",
-                    (int) ((36 - strlen(entry)) / 2) * 8 + 8, entry);
+                    (int) ((36 - strlen(header)) / 2) * 8 + 8, header);
         }
 
         // headers
-        sprintf(entry, "%s:%.f(%s)", teaminfo[firstteam].name,
+        snprintf(header, sizeof(header), "%s:%.f(%s)", teaminfo[firstteam].name,
                 averageping[firstteam - 1], teaminfo[firstteam].skin);
         sprintf(string + strlen(string), "xv %d yv 40 string \"%s\" ",
-                (int) ((36 - strlen(entry)) / 2) * 8 + 8, entry);
+                (int) ((36 - strlen(header)) / 2) * 8 + 8, header);
 
-        sprintf(entry, "%s:%.f(%s)", teaminfo[secondteam].name,
+        snprintf(header, sizeof(header), "%s:%.f(%s)", teaminfo[secondteam].name,
                 averageping[secondteam - 1], teaminfo[secondteam].skin);
         sprintf(string + strlen(string), "xv %d yv %d string \"%s\" ",
-                (int) ((36 - strlen(entry)) / 2) * 8 + 8, offset + 40, entry);
+                (int) ((36 - strlen(header)) / 2) * 8 + 8, offset + 40, header);
 
         sprintf(string + strlen(string),
                 "xv 8 yv 48 string2 \" Name            Frags Dths Net Ping\" ");
@@ -772,23 +774,23 @@ char* TDM_ScoreBoardString(edict_t *ent) {
 
         // headers
         if (total[firstteam - 1] > 0) {
-            sprintf(entry, "%s:%.f(%s)", teaminfo[firstteam].name,
+            snprintf(header, sizeof(header), "%s:%.f(%s)", teaminfo[firstteam].name,
                     averageping[firstteam - 1], teaminfo[firstteam].skin);
             sprintf(string + strlen(string),
                     "xv %d yv 40 string \"%s\" "
                     // draw name on X=0 later, so we don't have to set it for all the players below
                             "xv 264 yv 48 string2 \"Ping\" xv 8 string2 \" Name\" ",
-                    (int) ((36 - strlen(entry)) / 2) * 8 + 8, entry);
+                    (int) ((36 - strlen(header)) / 2) * 8 + 8, header);
         }
         if (total[secondteam - 1] > 0) {
-            sprintf(entry, "%s:%.f(%s)", teaminfo[secondteam].name,
+            snprintf(header, sizeof(header), "%s:%.f(%s)", teaminfo[secondteam].name,
                     averageping[secondteam - 1], teaminfo[secondteam].skin);
             sprintf(string + strlen(string),
                     "xv %d yv %d string \"%s\" "
                     // draw name on X=0 later, so we don't have to set it for all the players below
                             "xv 264 yv %d string2 \"Ping\" xv 8 string2 \" Name\" ",
-                    (int) ((36 - strlen(entry)) / 2) * 8 + 8, offset + 40,
-                    entry, offset + 48);
+                    (int) ((36 - strlen(header)) / 2) * 8 + 8, offset + 40,
+                    header, offset + 48);
         }
 
         len = strlen(string);
