@@ -1994,17 +1994,14 @@ void TDM_SetupSounds(void) {
 void CountPlayers(void) {
     edict_t *ent;
     int i;
-    int total;
 
     for (i = 0; i < MAX_TEAMS; i++) {
         teaminfo[i].players = 0;
     }
-    total = 0;
     FOREACH_CLIENT(ent) {
         if (ent->inuse) {
             if (!ent->client->pers.mvdclient) {
                 teaminfo[ent->client->pers.team].players++;
-                total++;
             }
         }
     }
