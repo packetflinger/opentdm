@@ -1,7 +1,4 @@
-/*.d
-/*.o
-/game*.so
-/game*.dll
+/build-*/
 /tags
 /TAGS
 /.settings/*

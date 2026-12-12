@@ -1,4 +1,10 @@
 ### OpenTDM Makefile ###
+#
+# Sources live in src/. Everything the build produces (objects, dependency
+# files and the library) goes in build-<cpu>/ (eg build-x86_64), so
+# "make clean" just removes that directory.
+#
+# For verbose output, define V. Example: $ V=1 make
 
 -include .config
 
@@ -96,7 +102,14 @@ ifdef CONFIG_32BIT
 	TARGET ?= game$(CPU)-opentdm-$(VER).so
 endif
 
-all: $(TARGET)
+# Set after the blocks above, which can change CPU.
+SRCDIR := src
+BUILDDIR ?= build-$(CPU)
+
+OBJS := $(addprefix $(BUILDDIR)/,$(OBJS))
+OUTPUT := $(BUILDDIR)/$(TARGET)
+
+all: $(OUTPUT)
 
 default: all
 
@@ -113,23 +126,26 @@ endif
 
 -include $(OBJS:.o=.d)
 
-%.o: %.c
+$(BUILDDIR):
+	$(Q)mkdir -p $@
+
+$(BUILDDIR)/%.o: $(SRCDIR)/%.c | $(BUILDDIR)
 	$(E) [CC] $@
 	$(Q)$(CC) -c $(CFLAGS) -o $@ $<
 
-%.o: %.rc
+$(BUILDDIR)/%.o: $(SRCDIR)/%.rc | $(BUILDDIR)
 	$(E) [RC] $@
 	$(Q)$(WINDRES) $(RCFLAGS) -o $@ $<
 
-$(TARGET): $(OBJS)
+$(OUTPUT): $(OBJS)
 	$(E) [LD] $@
 	$(Q)$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 clean:
-	$(E) [CLEAN]
-	$(Q)$(RM) *.o *.d $(TARGET)
+	$(E) [CLEAN] $(BUILDDIR)
+	$(Q)$(RM) -r $(BUILDDIR)
 
-strip: $(TARGET)
-	$(E) [STRIP]
-	$(Q)$(STRIP) $(TARGET)
+strip: $(OUTPUT)
+	$(E) [STRIP] $(OUTPUT)
+	$(Q)$(STRIP) $(OUTPUT)
 
