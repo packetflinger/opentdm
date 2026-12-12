@@ -2,3 +2,5 @@
 /tags
 /TAGS
 /.settings/*
+/.cproject
+/.project
