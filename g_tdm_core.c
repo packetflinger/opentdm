@@ -2392,7 +2392,7 @@ void TDM_MapChanged(void) {
  */
 void TDM_RecordMVD(void) {
     if (game.mvd.recording) {
-        return;
+        TDM_StopMVD();
     }
 
     if (MVD_CAPABLE && g_record_mvd->value && !game.mvd.recording) {
