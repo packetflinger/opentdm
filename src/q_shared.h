@@ -19,7 +19,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 
 #ifndef _QSHARED_H
-#define _GNU_SOURCE
+// Not _GNU_SOURCE: with it, glibc 2.38+ maps strtol/strtoul/sscanf (and atoi
+// via strtol) to __isoc23_* symbols, so the library won't load on older glibc.
+#define _DEFAULT_SOURCE
 
 #include "q_platform.h"
 #include <math.h>

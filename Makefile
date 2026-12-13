@@ -23,6 +23,7 @@ endif
 CC ?= gcc
 WINDRES ?= windres
 STRIP ?= strip
+OBJDUMP ?= objdump
 RM ?= rm -f
 
 CFLAGS ?= -std=c99 -O2 -fno-strict-aliasing -g -Wall -Wno-attribute-warning -Wno-unused-but-set-variable -MMD $(INCLUDES)
@@ -113,7 +114,7 @@ all: $(OUTPUT)
 
 default: all
 
-.PHONY: all default clean strip
+.PHONY: all default clean strip check-glibc
 
 # Define V=1 to show command line.
 ifdef V
@@ -148,4 +149,13 @@ clean:
 strip: $(OUTPUT)
 	$(E) [STRIP] $(OUTPUT)
 	$(Q)$(STRIP) $(OUTPUT)
+
+# Show the oldest glibc the library will load on, and the symbols that need
+# it. A library only runs on the glibc it was built against or newer, so a
+# build machine with a newer glibc can raise this without any code change.
+check-glibc: $(OUTPUT)
+	$(Q)v=$$($(OBJDUMP) -T $< | grep -o 'GLIBC_[0-9][0-9.]*' | sort -u -V | tail -n 1); \
+	if [ -z "$$v" ]; then echo "$< doesn't link against glibc"; exit 0; fi; \
+	echo "$< needs glibc $${v#GLIBC_} or newer, for:"; \
+	$(OBJDUMP) -T $< | grep "($$v)" | awk '{print "    " $$NF}' | sort -u
 
