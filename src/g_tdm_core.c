@@ -158,7 +158,7 @@ void TDM_SetFrameTime(void) {
         SERVER_FPS = (int) sv_fps->value;
     }
 
-    if (SERVER_FPS % 10 != 0 || SERVER_FPS > 60) {
+    if (SERVER_FPS < 10 || SERVER_FPS % 10 != 0 || SERVER_FPS > 60) {
         gi.error("Invalid server FPS");
     }
 
@@ -342,20 +342,17 @@ void TDM_ResetLevel(void) {
  * behind a wall, in the water, etc.
  */
 edict_t* TDM_ClosestTeammate(edict_t *ent) {
-    uint8_t i;
-    int16 pos[3];
-    edict_t *player;
-    nearest_player_t closest, next;
-
-    memset(&closest, 0, sizeof(nearest_player_t));
-    memset(&next, 0, sizeof(nearest_player_t));
+    int i;
+    float dist, bestdist;
+    vec3_t diff;
+    edict_t *player, *best;
 
     if (TDM_Is1V1()) {
         return NULL;
     }
 
-    // make a local copy of our location
-    VectorCopy(ent->client->ps.pmove.origin, pos);
+    best = NULL;
+    bestdist = 0;
 
     for (i = 0; i < game.maxclients; i++) {
         player = g_edicts + 1 + i;
@@ -373,44 +370,21 @@ edict_t* TDM_ClosestTeammate(edict_t *ent) {
         }
 
         // only look at our team mates
-        if (OnSameTeam(player, ent)) {
-            if (closest.ent == NULL) {
-                closest.ent = player;
+        if (!OnSameTeam(player, ent)) {
+            continue;
+        }
 
-                closest.distance[0] = pos[0]
-                        - player->client->ps.pmove.origin[0];
-                closest.distance[1] = pos[1]
-                        - player->client->ps.pmove.origin[1];
-                closest.distance[2] = pos[2]
-                        - player->client->ps.pmove.origin[2];
+        // squared distance is fine for comparing
+        VectorSubtract(ent->s.origin, player->s.origin, diff);
+        dist = DotProduct(diff, diff);
 
-                // a single number representing our distance
-                closest.overall = closest.distance[0] + closest.distance[1]
-                        + closest.distance[2];
-
-                continue;
-            }
-
-            next.ent = player;
-
-            next.distance[0] = pos[0] - player->client->ps.pmove.origin[0];
-            next.distance[1] = pos[1] - player->client->ps.pmove.origin[1];
-            next.distance[2] = pos[2] - player->client->ps.pmove.origin[2];
-
-            next.overall = next.distance[0] + next.distance[1]
-                    + next.distance[2];
-
-            if (next.overall < closest.overall) {
-                closest = next;
-            }
+        if (!best || dist < bestdist) {
+            best = player;
+            bestdist = dist;
         }
     }
 
-    if (closest.ent) {
-        return closest.ent;
-    }
-
-    return NULL;
+    return best;
 }
 
 /**
@@ -471,6 +445,8 @@ void TDM_BeginMatch(void) {
  */
 char* TDM_ScoreBoardString(edict_t *ent) {
     char entry[1024];
+    // team/map header lines, small enough that gcc can see they fit in string
+    char header[128];
     static char string[1024];
     int len;
     int i, j, k;
@@ -618,21 +594,21 @@ char* TDM_ScoreBoardString(edict_t *ent) {
         // print more info into old scoreboard
         // ent is NULL only when we request the scoreboard for preserving
         if (!ent) {
-            sprintf(entry, "oldscoreboard: %s", level.mapname);
+            snprintf(header, sizeof(header), "oldscoreboard: %s", level.mapname);
             sprintf(string + strlen(string), "xv %d yv 24 string2 \"%s\" ",
-                    (int) ((36 - strlen(entry)) / 2) * 8 + 8, entry);
+                    (int) ((36 - strlen(header)) / 2) * 8 + 8, header);
         }
 
         // headers
-        sprintf(entry, "%s:%.f(%s)", teaminfo[firstteam].name,
+        snprintf(header, sizeof(header), "%s:%.f(%s)", teaminfo[firstteam].name,
                 averageping[firstteam - 1], teaminfo[firstteam].skin);
         sprintf(string + strlen(string), "xv %d yv 40 string \"%s\" ",
-                (int) ((36 - strlen(entry)) / 2) * 8 + 8, entry);
+                (int) ((36 - strlen(header)) / 2) * 8 + 8, header);
 
-        sprintf(entry, "%s:%.f(%s)", teaminfo[secondteam].name,
+        snprintf(header, sizeof(header), "%s:%.f(%s)", teaminfo[secondteam].name,
                 averageping[secondteam - 1], teaminfo[secondteam].skin);
         sprintf(string + strlen(string), "xv %d yv %d string \"%s\" ",
-                (int) ((36 - strlen(entry)) / 2) * 8 + 8, offset + 40, entry);
+                (int) ((36 - strlen(header)) / 2) * 8 + 8, offset + 40, header);
 
         sprintf(string + strlen(string),
                 "xv 8 yv 48 string2 \" Name            Frags Dths Net Ping\" ");
@@ -798,23 +774,23 @@ char* TDM_ScoreBoardString(edict_t *ent) {
 
         // headers
         if (total[firstteam - 1] > 0) {
-            sprintf(entry, "%s:%.f(%s)", teaminfo[firstteam].name,
+            snprintf(header, sizeof(header), "%s:%.f(%s)", teaminfo[firstteam].name,
                     averageping[firstteam - 1], teaminfo[firstteam].skin);
             sprintf(string + strlen(string),
                     "xv %d yv 40 string \"%s\" "
                     // draw name on X=0 later, so we don't have to set it for all the players below
                             "xv 264 yv 48 string2 \"Ping\" xv 8 string2 \" Name\" ",
-                    (int) ((36 - strlen(entry)) / 2) * 8 + 8, entry);
+                    (int) ((36 - strlen(header)) / 2) * 8 + 8, header);
         }
         if (total[secondteam - 1] > 0) {
-            sprintf(entry, "%s:%.f(%s)", teaminfo[secondteam].name,
+            snprintf(header, sizeof(header), "%s:%.f(%s)", teaminfo[secondteam].name,
                     averageping[secondteam - 1], teaminfo[secondteam].skin);
             sprintf(string + strlen(string),
                     "xv %d yv %d string \"%s\" "
                     // draw name on X=0 later, so we don't have to set it for all the players below
                             "xv 264 yv %d string2 \"Ping\" xv 8 string2 \" Name\" ",
-                    (int) ((36 - strlen(entry)) / 2) * 8 + 8, offset + 40,
-                    entry, offset + 48);
+                    (int) ((36 - strlen(header)) / 2) * 8 + 8, offset + 40,
+                    header, offset + 48);
         }
 
         len = strlen(string);
@@ -990,7 +966,8 @@ const char* TDM_MakeDemoName(edict_t *ent) {
     len = strlen(string);
 
     for (i = 0; i < len; i++) {
-        if ((string[i] < '!' && string[i] > '~') || string[i] == '\\'
+        if (((unsigned char) string[i] < '!'
+                || (unsigned char) string[i] > '~') || string[i] == '\\'
                 || string[i] == '\"' || string[i] == ':' || string[i] == '*'
                 || string[i] == '/' || string[i] == '?' || string[i] == '>'
                 || string[i] == '<' || string[i] == '|' || string[i] == ' ')
@@ -1025,7 +1002,8 @@ char* TDM_MakeServerDemoName(void) {
     len = strlen(string);
 
     for (i = 0; i < len; i++) {
-        if ((string[i] < '!' && string[i] > '~') || string[i] == '\\'
+        if (((unsigned char) string[i] < '!'
+                || (unsigned char) string[i] > '~') || string[i] == '\\'
                 || string[i] == '\"' || string[i] == ':' || string[i] == '*'
                 || string[i] == '/' || string[i] == '?' || string[i] == '>'
                 || string[i] == '<' || string[i] == '|' || string[i] == ' ') {
@@ -1220,6 +1198,8 @@ void TDM_BeginIntermission(void) {
             DisableChaseCam(client);
         }
     }
+
+    TDM_SendMatchStats();
 }
 
 /**
@@ -1555,6 +1535,15 @@ void TDM_CheckTimes(void) {
             // end of vote, compare yes/no and ignore non-voters and ratio
             vote_yes = vote_no = 0;
             FOREACH_CLIENT(ent) {
+                // same voters TDM_CheckVote counts
+                if (!ent->inuse) {
+                    continue;
+                }
+
+                if (!ent->client->pers.team && !ent->client->pers.admin) {
+                    continue;
+                }
+
                 if (ent->client->resp.vote == VOTE_YES) {
                     vote_yes++;
                     continue;
@@ -2005,17 +1994,14 @@ void TDM_SetupSounds(void) {
 void CountPlayers(void) {
     edict_t *ent;
     int i;
-    int total;
 
     for (i = 0; i < MAX_TEAMS; i++) {
         teaminfo[i].players = 0;
     }
-    total = 0;
     FOREACH_CLIENT(ent) {
         if (ent->inuse) {
             if (!ent->client->pers.mvdclient) {
                 teaminfo[ent->client->pers.team].players++;
-                total++;
             }
         }
     }
@@ -2148,13 +2134,15 @@ void TDM_SetupSpawns(void) {
 
     while ((spot = G_Find(spot, FOFS(classname), "info_player_deathmatch"))
             != NULL) {
-        level.spawns[count] = spot;
-        count++;
-
-        if (count > TDM_MAX_MAP_SPAWNPOINTS) {
-            TDM_Error("TDM_SetupSpawns: too many spawn points");
+        if (count == TDM_MAX_MAP_SPAWNPOINTS) {
+            gi.dprintf(
+                    "WARNING: Map has more than %d spawn points, ignoring the rest.\n",
+                    TDM_MAX_MAP_SPAWNPOINTS);
             break;
         }
+
+        level.spawns[count] = spot;
+        count++;
     }
 
     level.numspawns = count;
@@ -2210,6 +2198,12 @@ void TDM_WriteMaplist(edict_t *ent) {
     int i, j;
     static char maplist_string[1024];
     static qboolean short_maplist = false;
+
+    // maplist file is configured but missing or empty
+    if (!tdm_maplist) {
+        gi.cprintf(ent, PRINT_HIGH, "No maps are listed on this server.\n");
+        return;
+    }
 
     // maplist fits the string, so no need to create new maplist again
     if (short_maplist) {
@@ -2283,6 +2277,7 @@ void TDM_CreateMaplist(void) {
         }
 
         len = strlen(buffer);
+        start = true;
 
         // cut only first column from the line
         for (i = 0; i < len; i++) {
@@ -2396,7 +2391,7 @@ void TDM_MapChanged(void) {
  */
 void TDM_RecordMVD(void) {
     if (game.mvd.recording) {
-        return;
+        TDM_StopMVD();
     }
 
     if (MVD_CAPABLE && g_record_mvd->value && !game.mvd.recording) {
@@ -2520,6 +2515,7 @@ void TDM_ResetGameState(void) {
 
     //re-resolve otdm server in case of DNS change
     HTTP_ResolveOTDMServer();
+    HTTP_ResolveStatsServer();
 }
 
 /**
@@ -2967,10 +2963,8 @@ qboolean TDM_ProcessText(char *buff, int len,
         qboolean (*func)(char*, int, void*), void *param) {
     char line[256];
     char *q;
-    char *ptr;
     int line_number;
 
-    ptr = buff;
     q = buff;
 
     line_number = 1;
@@ -3161,8 +3155,9 @@ void TDM_UpdateSpectatorsOnEvent(int spec_mode, edict_t *target,
 
         // don't bother with spectators who are not allowed to watch anything
         if (teaminfo[TEAM_A].speclocked && teaminfo[TEAM_B].speclocked
-                && e->client->pers.specinvite[TEAM_A]
-                && e->client->pers.specinvite[TEAM_B]) {
+                && !e->client->pers.specinvite[TEAM_A]
+                && !e->client->pers.specinvite[TEAM_B]
+                && !e->client->pers.admin) {
             continue;
         }
 
@@ -3359,7 +3354,7 @@ void TDM_LoadSmartMapLists(void) {
         return;
     }
 
-    for (int i = 0;; i++) {
+    for (;;) {
         ret = fgets(entry, sizeof(entry), fp);
         if (ret == NULL) {
             break;
@@ -3370,25 +3365,32 @@ void TDM_LoadSmartMapLists(void) {
             continue;
         }
 
-        map = strtok(entry, " ");
-        tok = strtok(NULL, " ");
+        map = strtok(entry, " \t\r\n");
+        tok = strtok(NULL, " \t\r\n");
 
         while (tok != NULL) {
             idx = atoi(tok);
+            if (idx <= SM_NONE || idx >= SM_MAX) {
+                gi.cprintf(NULL, PRINT_HIGH,
+                        "[smartmap] skipping %s, invalid group '%s'\n", map,
+                        tok);
+                tok = strtok(NULL, " \t\r\n");
+                continue;
+            }
             sm = &game.smartmaps[idx];
             if (sm->total == MAX_SMARTMAPS) {
                 gi.cprintf(
                 NULL, PRINT_HIGH,
                         "[smartmap] skipping %s (%d), limited to %d maps per group\n",
                         map, idx, MAX_SMARTMAPS);
-                tok = strtok(NULL, " ");
+                tok = strtok(NULL, " \t\r\n");
                 continue;
             }
             sm->maps[sm->total] = gi.TagMalloc(strlen(map) + 1, TAG_GAME);
             strcpy(sm->maps[sm->total], map);
             sm->total++;
 
-            tok = strtok(NULL, " ");
+            tok = strtok(NULL, " \t\r\n");
         }
     }
     fclose(fp);
@@ -3408,19 +3410,28 @@ char* TDM_GetSmartMap(int playercount) {
     smartmap_t *sm;
     int idx;
 
-    sm = &game.smartmaps[playercount];
-    if (sm == NULL) {
+    if (playercount <= SM_NONE || playercount >= SM_MAX) {
         return NULL;
     }
 
-    // we're at the end...shuffle and start over
-    if (sm->index == sm->total - 1) {
-        RandomizeArray((void*) sm->maps, sm->total);
-        sm->index = 0;
+    sm = &game.smartmaps[playercount];
+    if (sm->total == 0) {
+        return NULL;
     }
 
     idx = sm->index;
     sm->index++;
+
+    // we used the last one...shuffle and start over. Done after picking so
+    // every map gets used and index always points at a valid entry.
+    if (sm->index >= sm->total) {
+        char *picked = sm->maps[idx];
+
+        RandomizeArray((void*) sm->maps, sm->total);
+        sm->index = 0;
+        return picked;
+    }
+
     return sm->maps[idx];
 }
 

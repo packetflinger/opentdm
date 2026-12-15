@@ -273,6 +273,15 @@ void InitGame(void) {
     // powerups removed (bitmask)
     g_powerupflags = gi.cvar("g_powerupflags", "0", 0);
 
+    // POST match stats as JSON to g_stats_url when each match ends
+    g_send_stats = gi.cvar("g_send_stats", "0", 0);
+
+    // full URL match stats are POSTed to, ex: https://example.com/api/stats
+    g_stats_url = gi.cvar("g_stats_url", "", 0);
+
+    // sent as "Authorization: Bearer <token>" with the stats, blank to omit
+    g_stats_token = gi.cvar("g_stats_token", "changeme", 0);
+
     // File where smartmaps are defined
     g_smartmapfile = gi.cvar("g_smartmapfile", SMARTMAPFILE, CVAR_LATCH);
 
@@ -371,8 +380,9 @@ void InitGame(void) {
     // ensure it has NOSET if it didn't exist
     g_features = gi.cvar("g_features", "0", CVAR_NOSET);
     unsigned features = GMF_CLIENTNUM | GMF_WANT_ALL_DISCONNECTS | GMF_PROPERINUSE |
-            GMF_MVDSPEC | GMF_VARIABLE_FPS | GMF_IPV6_ADDRESS_AWARE | GMF_EXTRA_USERINFO;
+            GMF_MVDSPEC | GMF_VARIABLE_FPS | GMF_IPV6_ADDRESS_AWARE;
     gi.cvar_forceset("g_features", va("%d", features));
+    game.game_features = features;
 
     // init server features
     sv_features = gi.cvar("sv_features", NULL, 0);

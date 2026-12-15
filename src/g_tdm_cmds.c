@@ -37,6 +37,22 @@ qboolean TDM_RateLimited(edict_t *ent, int penalty) {
 }
 
 /**
+ * Skip past the first argument of a gi.args() string. Anything <= ' ' is
+ * whitespace, same as the command tokenizer. Stops at the end of the string.
+ */
+static char* TDM_SkipFirstArg(char *s) {
+    while (*s && (unsigned char) *s > ' ') {
+        s++;
+    }
+
+    while (*s && (unsigned char) *s <= ' ') {
+        s++;
+    }
+
+    return s;
+}
+
+/**
  * Force everyone to be ready/notready, admin command
  */
 static void TDM_ForceReady_f(qboolean status) {
@@ -491,7 +507,7 @@ void TDM_Kickban_f(edict_t *ent) {
         if ((vote.flags & VOTE_KICK) && vote.victim == victim) {
             TDM_RemoveVote();
         }
-        SVCmd_AddIP_f(ent, victim->client->pers.ip, 60);
+        SVCmd_AddIP_f(ent, IP(&victim->client->pers.address), 60);
         gi.AddCommandString(va("kick %d\n", (int) (victim - g_edicts - 1)));
     }
 }
@@ -1011,15 +1027,9 @@ void TDM_Teamname_f(edict_t *ent) {
 
     value = gi.args();
 
-    // skip original team name in the string
-    if (gi.argc() == 3) {
-        while (*value != ' ') {
-            value++;
-        }
-
-        while (*value == ' ') {
-            value++;
-        }
+    // skip the team argument, only present when an admin named a team above
+    if (ent->client->pers.admin && gi.argc() > 2) {
+        value = TDM_SkipFirstArg(value);
     }
 
     //chop off quotes if the user specified them
@@ -1228,13 +1238,7 @@ void TDM_PickPlayer_f(edict_t *ent) {
 
     // skip the name in the string
     if (gi.argc() > 2) {
-        while (*name != ' ') {
-            name++;
-        }
-
-        while (*name == ' ') {
-            name++;
-        }
+        name = TDM_SkipFirstArg(name);
     }
 
     if (LookupPlayer(name, &victim, ent)) {
@@ -1462,13 +1466,7 @@ void TDM_KickPlayer_f(edict_t *ent) {
 
     // skip the name in the string
     if (gi.argc() > 2) {
-        while (*name != ' ') {
-            name++;
-        }
-
-        while (*name == ' ') {
-            name++;
-        }
+        name = TDM_SkipFirstArg(name);
     }
 
     if (LookupPlayer(name, &victim, ent)) {
@@ -1478,8 +1476,7 @@ void TDM_KickPlayer_f(edict_t *ent) {
             return;
         }
 
-        if (victim->client->pers.team != team && !ent->client->pers.admin
-                && gi.argc() < 3) {
+        if (victim->client->pers.team != team && !ent->client->pers.admin) {
             gi.cprintf(ent, PRINT_HIGH, "%s is not on your team.\n",
                     victim->client->pers.netname);
             return;
@@ -1531,7 +1528,7 @@ void TDM_Admin_f(edict_t *ent) {
     } else {
         gi.cprintf(ent, PRINT_HIGH, "Invalid password.\n");
         gi.dprintf("%s[%s] failed to login as admin.\n",
-                ent->client->pers.netname, ent->client->pers.ip);
+                ent->client->pers.netname, IP(&ent->client->pers.address));
     }
 }
 
@@ -2007,6 +2004,10 @@ void TDM_Changeteamstatus_f(edict_t *ent, qboolean ready) {
         return;
     }
 
+    if (tdm_match_status >= MM_PLAYING) {
+        return;
+    }
+
     for (ent2 = g_edicts + 1; ent2 <= g_edicts + game.maxclients; ent2++) {
         if (!ent2->inuse) {
             continue;
@@ -2014,10 +2015,7 @@ void TDM_Changeteamstatus_f(edict_t *ent, qboolean ready) {
         if (ent->client->pers.team != ent2->client->pers.team) {
             continue;
         }
-        if (ready && ent2->client->resp.ready) {
-            continue;
-        }
-        if (!ready && !ent2->client->resp.ready) {
+        if (ent2->client->resp.ready == ready) {
             continue;
         }
         if (ent2 != ent) {
@@ -2025,8 +2023,15 @@ void TDM_Changeteamstatus_f(edict_t *ent, qboolean ready) {
                     "You were forced %sready by team captain %s!\n",
                     ready ? "" : "not ", ent->client->pers.netname);
         }
-        TDM_Ready_f(ent2);
+
+        // set directly, TDM_Ready_f only sets ready and is rate limited per player
+        ent2->client->resp.ready = ready;
+        gi.bprintf(PRINT_HIGH, "%s is %sready!\n", ent2->client->pers.netname,
+                ready ? "" : "not ");
     }
+
+    TDM_CheckSafety();
+    TDM_CheckMatchStart();
 }
 
 /**
@@ -2073,7 +2078,9 @@ void TDM_Ghost_f(edict_t *ent) {
     }
 
     code = strtoul(gi.args(), NULL, 0);
-    if (TDM_RateLimited(ent, 2)) {
+
+    // codes are only 4 digits, make guessing them impractical
+    if (TDM_RateLimited(ent, SECS_TO_FRAMES(2))) {
         return;
     }
 
@@ -2380,6 +2387,12 @@ void TDM_TeamEnemySkin_f(edict_t *ent, qboolean team) {
  * "Randomly" assign people to teams to mix things up
  */
 void TDM_Shuffle_f(edict_t *ent) {
+    if (tdm_match_status != MM_WARMUP) {
+        gi.cprintf(ent, PRINT_HIGH,
+                "You can't shuffle players while a match is in progress\n");
+        return;
+    }
+
     TDM_RandomizeTeams();
     gi.bprintf(PRINT_HIGH, "Teams randomized...\n");
 }
@@ -2489,7 +2502,7 @@ void TDM_ArmorTimer_f(edict_t *ent) {
                 ent->client->pers.armor_mask = TDM_ArmorStringToBitmask(mask);
             }
 
-            G_StuffCmd(ent, "set amask \"%d\" u", ent->client->pers.armor_mask);
+            G_StuffCmd(ent, "set amask \"%d\" u\n", ent->client->pers.armor_mask);
             gi.cprintf(ent, PRINT_HIGH, "Armor timer mask set\n");
         }
     } else {
@@ -2535,7 +2548,7 @@ void TDM_WeaponTimer_f(edict_t *ent) {
                 ent->client->pers.weapon_mask = TDM_WeaponStringToBitmask(mask);
             }
 
-            G_StuffCmd(ent, "set wmask \"%d\" u",
+            G_StuffCmd(ent, "set wmask \"%d\" u\n",
                     ent->client->pers.weapon_mask);
             gi.cprintf(ent, PRINT_HIGH, "Weapon timer mask set\n");
         }

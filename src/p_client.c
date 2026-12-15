@@ -1359,8 +1359,12 @@ void ClientUserinfoChanged(edict_t *ent, char *userinfo) {
 
     //new connection, server is calling us. just save userinfo for later.
     if (!ent->inuse) {
-        ent->client->pers.address = net_parseIP(
-                Info_ValueForKey(userinfo, "ip"));
+        // with GMF_EXTRA_USERINFO the ip only comes in ClientConnect's extra
+        // userinfo, which already stored it. Don't wipe it out here.
+        s = Info_ValueForKey(userinfo, "ip");
+        if (s[0]) {
+            ent->client->pers.address = net_parseIP(s);
+        }
         Q_strncpy(ent->client->pers.userinfo, userinfo,
                 sizeof(ent->client->pers.userinfo) - 1);
 
@@ -1534,7 +1538,8 @@ qboolean ClientConnect(edict_t *ent, char *ui) {
     char *tempip, *userinfo, *extra;
     netadr_t ip;
 
-    if (game.server_features & GMF_EXTRA_USERINFO) {
+    // Both srv and game need to support it.
+    if ((game.server_features & GMF_EXTRA_USERINFO) && (game.game_features & GMF_EXTRA_USERINFO)) {
         extra = ui + strlen(ui) + 1;
         if (strlen(extra) == 0) {
             Info_SetValueForKey(ui, "rejmsg", "invalid userinfo.");
@@ -1547,8 +1552,7 @@ qboolean ClientConnect(edict_t *ent, char *ui) {
 
     // find \ip variable
     tempip = Info_ValueForKey(userinfo, "ip");
-    gi.dprintf("tempip: %s\n", tempip);
-    if (!tempip) {
+    if (!tempip[0]) {
         userinfo[0] = '\0';
         Info_SetValueForKey(ui, "rejmsg",
                 "Your userinfo string is malformed, please restart Quake 2.");
@@ -1590,6 +1594,9 @@ qboolean ClientConnect(edict_t *ent, char *ui) {
         //zero pers in preparation for new client
         memset(&ent->client->pers, 0, sizeof(ent->client->pers));
     }
+
+    // ClientUserinfoChanged never sees the ip when it's in the extra userinfo
+    ent->client->pers.address = ip;
 
     value = Info_ValueForKey(userinfo, "name");
 

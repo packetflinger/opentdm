@@ -498,6 +498,7 @@ typedef struct {
     int           num_items;
     char          gamedir[MAX_QPATH];
     int           server_features;  // more than 0 == running q2pro
+    int           game_features;    // what we support
     int           match_count;      // matches played since mod was loaded
     server_demo_t mvd;              // auto server demo stuff
     smartmap_t    smartmaps[SM_MAX];// random known-good maps for team sizes
@@ -637,15 +638,6 @@ typedef struct {
     int        power_armor_power;
 } monsterinfo_t;
 
-/**
- *
- */
-typedef struct {
-    edict_t     *ent;
-    int16       distance[3];
-    uint32_t    overall;
-} nearest_player_t;
-
 extern  game_locals_t   game;
 extern  level_locals_t  level;
 extern  game_import_t   gi;
@@ -779,6 +771,9 @@ extern cvar_t *g_http_debug;
 extern cvar_t *g_http_path;
 extern cvar_t *g_http_domain;
 extern cvar_t *g_playerconfig_enabled;
+extern cvar_t *g_send_stats;
+extern cvar_t *g_stats_url;
+extern cvar_t *g_stats_token;
 extern cvar_t *g_debug_spawns;
 extern cvar_t *g_maplistfile;
 extern cvar_t *g_smartmapfile;
@@ -1117,6 +1112,9 @@ struct teamplayer_s {
     unsigned       ping;
     unsigned       joincode;
 
+    // stats_id userinfo or MD5 of their IP, recorded at match join for g_send_stats
+    char           stats_id[MAX_INFO_VALUE];
+
     // actual players killed
     unsigned       enemy_kills;
     unsigned       team_kills;
@@ -1425,7 +1423,6 @@ typedef struct {
 typedef struct {
     char           userinfo[MAX_INFO_STRING];
     char           netname[16];
-    char           ip[INET6_ADDRSTRLEN + 8]; // plus port and surrounding brackets
     netadr_t       address; // the player's ip, port, etc
     int            hand;
     qboolean       connected;       // a loadgame will leave valid entities that

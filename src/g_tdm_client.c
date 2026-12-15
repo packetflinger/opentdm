@@ -151,7 +151,7 @@ void JoinedTeam(edict_t *ent, qboolean reconnected, qboolean notify) {
  */
 edict_t *TDM_PlayerNameToEntity(const char *name) {
     int count = 0;
-    edict_t *ent, *found;
+    edict_t *ent, *found = NULL;
 
     FOREACH_CLIENT(ent) {
         if (!ent->inuse) {
@@ -406,6 +406,7 @@ qboolean TDM_ProcessJoinCode(edict_t *ent, unsigned value) {
         ent->inuse = true;
         ent->s.number = new_entity.s.number;
         ent->client->resp.vote = VOTE_HOLD;
+        ent->client->pers.admin = new_client.pers.admin;
         VectorCopy(new_client.resp.cmd_angles, ent->client->resp.cmd_angles);
         strcpy(ent->client->pers.userinfo, new_client.pers.userinfo);
 
@@ -428,13 +429,15 @@ qboolean TDM_ProcessJoinCode(edict_t *ent, unsigned value) {
         ent->client->resp.enterframe = t->saved_client->resp.enterframe;
         ent->client->resp.ready = t->saved_client->resp.ready;
         ent->client->pers.joinstate = t->saved_client->pers.joinstate;
-        ent->client->pers.admin = t->saved_client->pers.admin;
     }
 
     gi.TagFree(t->saved_entity);
     gi.TagFree(t->saved_client);
     t->saved_entity = NULL;
     t->saved_client = NULL;
+
+    // admin status is deliberately not restored, anyone holding the join code
+    // could otherwise inherit it. Admins can log in again.
 
     // restore player's name
     G_StuffCmd(ent, "set name \"%s\"\n", t->name);
@@ -1077,6 +1080,9 @@ void TDM_PlayerConfigDownloaded(tdm_download_t *download, int code, byte *buff,
     }
 
     if (buff) {
+        // fields missing from the response must not be stack garbage
+        memset(&config, 0, sizeof(config));
+
         if (!TDM_ProcessText((char*) buff, len, TDM_ParsePlayerConfigLine,
                 &config)) {
             gi.dprintf("TDM_PlayerConfigDownloaded: Parse failed.\n");
@@ -1143,7 +1149,11 @@ void TDM_DownloadPlayerConfig(edict_t *ent) {
     ent->client->pers.download.inuse = true;
     ent->client->pers.download.unique_id = ent->client->pers.uniqueid;
 
-    HTTP_QueueDownload(&ent->client->pers.download);
+    // not queued, onFinish will never run to release the handle
+    if (!HTTP_QueueDownload(&ent->client->pers.download)) {
+        ent->client->pers.download.inuse = false;
+        TDM_UpdateHud(ent, false);
+    }
 }
 
 /**

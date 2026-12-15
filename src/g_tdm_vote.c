@@ -704,7 +704,7 @@ qboolean TDM_VoteTimeLimit(edict_t *ent) {
     }
 
     if (vote.active) {
-        if (limit == vote.newtimelimit) {
+        if ((vote.flags & VOTE_TIMELIMIT) && limit == vote.newtimelimit) {
             gi.cprintf(ent, PRINT_HIGH,
                     "You've already started a vote for that timelimit.\n");
             return false;
@@ -757,7 +757,7 @@ qboolean TDM_VoteMap(edict_t *ent) {
     }
 
     if (vote.active) {
-        if (!strcmp(vote.newmap, value)) {
+        if ((vote.flags & VOTE_MAP) && !strcmp(vote.newmap, value)) {
             gi.cprintf(ent, PRINT_HIGH,
                     "You've already started a vote for %s.\n", value);
             return false;
@@ -894,7 +894,7 @@ qboolean TDM_VoteWeapons(edict_t *ent) {
     }
 
     if (vote.active) {
-        if (flags == vote.newweaponflags) {
+        if ((vote.flags & VOTE_WEAPONS) && flags == vote.newweaponflags) {
             gi.cprintf(ent, PRINT_HIGH,
                     "You've already started a vote for that weapon config.\n");
             return false;
@@ -947,7 +947,7 @@ qboolean TDM_VoteKick(edict_t *ent) {
         }
 
         if (vote.active) {
-            if (victim == vote.victim) {
+            if ((vote.flags & VOTE_KICK) && victim == vote.victim) {
                 gi.cprintf(ent, PRINT_HIGH,
                         "You've already started a vote to kick %s.\n",
                         vote.victim->client->pers.netname);
@@ -1057,7 +1057,7 @@ qboolean TDM_VotePowerups(edict_t *ent) {
     }
 
     if (vote.active) {
-        if (flags == vote.newpowerupflags) {
+        if ((vote.flags & VOTE_POWERUPS) && flags == vote.newpowerupflags) {
             gi.cprintf(ent, PRINT_HIGH,
                     "You've already started a vote for that powerup config.\n");
             return false;
@@ -1118,7 +1118,7 @@ qboolean TDM_VoteGameMode(edict_t *ent) {
     }
 
     if (vote.active) {
-        if (vote.gamemode == gamemode) {
+        if ((vote.flags & VOTE_GAMEMODE) && vote.gamemode == gamemode) {
             gi.cprintf(ent, PRINT_HIGH,
                     "You've already started a vote for that game mode.\n");
             return false;
@@ -1178,7 +1178,7 @@ qboolean TDM_VoteTieMode(edict_t *ent) {
     }
 
     if (vote.active) {
-        if (tiemode == vote.tiemode) {
+        if ((vote.flags & VOTE_TIEMODE) && tiemode == vote.tiemode) {
             gi.cprintf(ent, PRINT_HIGH,
                     "You've already started a vote for that tie mode.\n");
             return false;
@@ -1236,7 +1236,7 @@ qboolean TDM_VoteTeleMode(edict_t *ent) {
     }
 
     if (vote.active) {
-        if (telemode == vote.telemode) {
+        if ((vote.flags & VOTE_TELEMODE) && telemode == vote.telemode) {
             gi.cprintf(ent, PRINT_HIGH,
                     "You've already started a vote for that teleporter mode.\n");
             return false;
@@ -1301,7 +1301,7 @@ qboolean TDM_VoteSwitchMode(edict_t *ent) {
     }
 
     if (vote.active) {
-        if (switchmode == vote.switchmode) {
+        if ((vote.flags & VOTE_SWITCHMODE) && switchmode == vote.switchmode) {
             gi.cprintf(ent, PRINT_HIGH,
                     "You've already started a vote for that weapon switch mode.\n");
             return false;
@@ -1355,7 +1355,7 @@ qboolean TDM_VoteOverTimeLimit(edict_t *ent) {
     }
 
     if (vote.active) {
-        if (limit == vote.overtimemins) {
+        if ((vote.flags & VOTE_OVERTIME) && limit == vote.overtimemins) {
             gi.cprintf(ent, PRINT_HIGH,
                     "You've already started a vote for that overtime limit.\n");
             return false;
@@ -1400,9 +1400,9 @@ void TDM_CreateConfiglist(void) {
     snprintf(path, sizeof(path) - 1, "./%s/configs/*.cfg", gamedir->string);
     path[sizeof(path) - 1] = '\0';
 
-    filename = Sys_FindFirst(path);
-
-    while (filename) {
+    // Sys_FindNext must run on every iteration, including skipped files
+    for (filename = Sys_FindFirst(path); filename;
+            filename = Sys_FindNext()) {
         valid = true;
 
         configname = strrchr(filename, '/');
@@ -1414,12 +1414,12 @@ void TDM_CreateConfiglist(void) {
 
         len = strlen(configname);
 
-        if (Q_stricmp(configname + len - 4, ".cfg")) {
+        if (len < 4 || Q_stricmp(configname + len - 4, ".cfg")) {
             continue;
         }
 
         for (i = 0; i < len; i++) {
-            if (!isalnum(configname[i]) && configname[i] != '_'
+            if (!isalnum((unsigned char) configname[i]) && configname[i] != '_'
                     && configname[i] != '-' && configname[i] != '.') {
                 valid = false;
                 break;
@@ -1444,8 +1444,6 @@ void TDM_CreateConfiglist(void) {
             gi.TagFree(tdm_configlist);
             tdm_configlist = tmp;
         }
-
-        filename = Sys_FindNext();
     }
 
     // close before return
@@ -1642,6 +1640,9 @@ qboolean TDM_VoteWebConfig(edict_t *ent) {
     if (HTTP_QueueDownload(&tdm_vote_download)) {
         gi.cprintf(ent, PRINT_HIGH,
                 "Fetching web config '%s', please wait...\n", value);
+    } else {
+        // not queued, onFinish will never run to release the handle
+        tdm_vote_download.inuse = false;
     }
 
     // we never legitimately start a vote yet, it's handled when the config is
@@ -1747,7 +1748,7 @@ qboolean TDM_VoteChat(edict_t *ent) {
     }
 
     if (vote.active) {
-        if (chatmode == vote.newchatmode) {
+        if ((vote.flags & VOTE_CHAT) && chatmode == vote.newchatmode) {
             gi.cprintf(ent, PRINT_HIGH,
                     "You've already started a vote for that chat mode.\n");
             return false;
@@ -1865,7 +1866,7 @@ qboolean TDM_VoteBugs(edict_t *ent) {
     }
 
     if (vote.active) {
-        if (vote.bugs == bugs) {
+        if ((vote.flags & VOTE_BUGS) && vote.bugs == bugs) {
             gi.cprintf(ent, PRINT_HIGH,
                     "You've already started a vote for that gameplay bugs settings.\n");
             return false;
@@ -2691,6 +2692,7 @@ int TDM_ArmorStringToBitmask(const char *str) {
 qboolean TDM_VoteSmartMap(edict_t *ent) {
     const char *value;
     int arg;
+    int tries;
 
     if (!((int) g_vote_mask->value & VOTE_MAP) && !ent->client->pers.admin) {
         gi.cprintf(ent, PRINT_HIGH,
@@ -2715,12 +2717,15 @@ qboolean TDM_VoteSmartMap(edict_t *ent) {
         gi.cprintf(ent, PRINT_HIGH, "Smartmap isn't setup properly on this server\n");
         return false;
     }
-    while (!strcmp(level.mapname, value)) {
+    // skip the current map, but don't spin forever if it's the only one listed
+    for (tries = 1; !strcmp(level.mapname, value)
+            && tries < game.smartmaps[arg].total; tries++) {
         value = TDM_GetSmartMap(arg);
     }
 
-    if (!value[0]) {
-        gi.cprintf(ent, PRINT_HIGH, "Problems...giving up.\n");
+    if (!strcmp(level.mapname, value)) {
+        gi.cprintf(ent, PRINT_HIGH,
+                "No other maps are in that smartmap list.\n");
         return false;
     }
 
@@ -2729,7 +2734,7 @@ qboolean TDM_VoteSmartMap(edict_t *ent) {
     }
 
     if (vote.active) {
-        if (!strcmp(vote.newmap, value)) {
+        if ((vote.flags & VOTE_MAP) && !strcmp(vote.newmap, value)) {
             gi.cprintf(ent, PRINT_HIGH,
                     "You've already started a vote for %s.\n", value);
             return false;
@@ -2753,6 +2758,8 @@ qboolean TDM_VoteSmartMap(edict_t *ent) {
  * Exchange team memberships for two players for balancing teams.
  */
 qboolean TDM_VoteSwapPlayers(edict_t *ent) {
+    edict_t *swap1, *swap2;
+
     if (!((int) g_vote_mask->value & VOTE_SWAPPLAYERS)
             && !ent->client->pers.admin) {
         gi.cprintf(ent, PRINT_HIGH, "Voting for player swapping is not allowed on this server.\n");
@@ -2773,34 +2780,38 @@ qboolean TDM_VoteSwapPlayers(edict_t *ent) {
         return false;
     }
 
-    vote.flags |= VOTE_SWAPPLAYERS;
-    vote.swap1 = argToPlayer(gi.argv(2));
-    vote.swap2 = argToPlayer(gi.argv(3));
+    // resolve into locals so a failed proposal leaves no state in the vote
+    swap1 = argToPlayer(gi.argv(2));
+    swap2 = argToPlayer(gi.argv(3));
 
-    if (vote.swap1 == vote.swap2) {
+    if (swap1 == swap2) {
         gi.cprintf(ent, PRINT_HIGH, "Can't swap the same player.\n");
         return false;
     }
-    if (!vote.swap1 || !vote.swap2) {
+    if (!swap1 || !swap2) {
         gi.cprintf(ent, PRINT_HIGH, "Unable to uniquely resolve all players for swapping.\n");
         return false;
     }
-    if (!vote.swap1->client || !vote.swap2->client) {
+    if (!swap1->client || !swap2->client) {
         gi.cprintf(ent, PRINT_HIGH, "Unable to uniquely resolve all players for swapping.\n");
         return false;
     }
-    if (TEAM(vote.swap1) == TEAM_SPEC) {
-        gi.cprintf(ent, PRINT_HIGH, "%s is a spectator and not swappable.\n", NAME(vote.swap1));
+    if (TEAM(swap1) == TEAM_SPEC) {
+        gi.cprintf(ent, PRINT_HIGH, "%s is a spectator and not swappable.\n", NAME(swap1));
         return false;
     }
-    if (TEAM(vote.swap2) == TEAM_SPEC) {
-        gi.cprintf(ent, PRINT_HIGH, "%s is a spectator and not swappable.\n", NAME(vote.swap2));
+    if (TEAM(swap2) == TEAM_SPEC) {
+        gi.cprintf(ent, PRINT_HIGH, "%s is a spectator and not swappable.\n", NAME(swap2));
         return false;
     }
-    if (TEAMMATES(vote.swap1, vote.swap2)) {
-        gi.cprintf(ent, PRINT_HIGH, "%s and %s are teammates and not swappable.\n", NAME(vote.swap1), NAME(vote.swap2));
+    if (TEAMMATES(swap1, swap2)) {
+        gi.cprintf(ent, PRINT_HIGH, "%s and %s are teammates and not swappable.\n", NAME(swap1), NAME(swap2));
         return false;
     }
+
+    vote.swap1 = swap1;
+    vote.swap2 = swap2;
+    vote.flags |= VOTE_SWAPPLAYERS;
     return true;
 }
 
