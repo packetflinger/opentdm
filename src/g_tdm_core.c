@@ -600,13 +600,15 @@ char* TDM_ScoreBoardString(edict_t *ent) {
         }
 
         // headers
-        snprintf(header, sizeof(header), "%s:%.f(%s)", teaminfo[firstteam].name,
-                averageping[firstteam - 1], teaminfo[firstteam].skin);
+        snprintf(header, sizeof(header), "%.*s:%.f(%.*s)",
+                MAX_TEAMNAME_LENGTH - 1, teaminfo[firstteam].name, averageping[firstteam - 1],
+                MAX_TEAMSKIN_LENGTH - 1, teaminfo[firstteam].skin);
         sprintf(string + strlen(string), "xv %d yv 40 string \"%s\" ",
                 (int) ((36 - strlen(header)) / 2) * 8 + 8, header);
 
-        snprintf(header, sizeof(header), "%s:%.f(%s)", teaminfo[secondteam].name,
-                averageping[secondteam - 1], teaminfo[secondteam].skin);
+        snprintf(header, sizeof(header), "%.*s:%.f(%.*s)",
+                MAX_TEAMNAME_LENGTH - 1, teaminfo[secondteam].name, averageping[secondteam - 1],
+                MAX_TEAMSKIN_LENGTH - 1, teaminfo[secondteam].skin);
         sprintf(string + strlen(string), "xv %d yv %d string \"%s\" ",
                 (int) ((36 - strlen(header)) / 2) * 8 + 8, offset + 40, header);
 
@@ -774,8 +776,9 @@ char* TDM_ScoreBoardString(edict_t *ent) {
 
         // headers
         if (total[firstteam - 1] > 0) {
-            snprintf(header, sizeof(header), "%s:%.f(%s)", teaminfo[firstteam].name,
-                    averageping[firstteam - 1], teaminfo[firstteam].skin);
+            snprintf(header, sizeof(header), "%.*s:%.f(%.*s)",
+                    MAX_TEAMNAME_LENGTH - 1, teaminfo[firstteam].name, averageping[firstteam - 1],
+                    MAX_TEAMSKIN_LENGTH - 1, teaminfo[firstteam].skin);
             sprintf(string + strlen(string),
                     "xv %d yv 40 string \"%s\" "
                     // draw name on X=0 later, so we don't have to set it for all the players below
@@ -783,8 +786,9 @@ char* TDM_ScoreBoardString(edict_t *ent) {
                     (int) ((36 - strlen(header)) / 2) * 8 + 8, header);
         }
         if (total[secondteam - 1] > 0) {
-            snprintf(header, sizeof(header), "%s:%.f(%s)", teaminfo[secondteam].name,
-                    averageping[secondteam - 1], teaminfo[secondteam].skin);
+            snprintf(header, sizeof(header), "%.*s:%.f(%.*s)",
+                    MAX_TEAMNAME_LENGTH - 1, teaminfo[secondteam].name, averageping[secondteam - 1],
+                    MAX_TEAMSKIN_LENGTH - 1, teaminfo[secondteam].skin);
             sprintf(string + strlen(string),
                     "xv %d yv %d string \"%s\" "
                     // draw name on X=0 later, so we don't have to set it for all the players below
