@@ -1,4 +1,5 @@
 /build-*/
+/release-*/
 /tags
 /TAGS
 /.settings/*

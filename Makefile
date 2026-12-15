@@ -1,8 +1,9 @@
 ### OpenTDM Makefile ###
 #
 # Sources live in src/. Everything the build produces (objects, dependency
-# files and the library) goes in build-<cpu>/ (eg build-x86_64), so
-# "make clean" just removes that directory.
+# files and the library) goes in build-<cpu>/ (eg build-x86_64), and
+# "make release" puts its archive in release-<cpu>/ beside it, so "make clean"
+# just removes those two directories.
 #
 # For verbose output, define V. Example: $ V=1 make
 
@@ -114,7 +115,7 @@ all: $(OUTPUT)
 
 default: all
 
-.PHONY: all default clean strip check-glibc
+.PHONY: all default clean strip check-glibc release
 
 # Define V=1 to show command line.
 ifdef V
@@ -145,10 +146,51 @@ $(OUTPUT): $(OBJS)
 clean:
 	$(E) [CLEAN] $(BUILDDIR)
 	$(Q)$(RM) -r $(BUILDDIR)
+	$(E) [CLEAN] $(RELEASEDIR)
+	$(Q)$(RM) -r $(RELEASEDIR)
 
 strip: $(OUTPUT)
 	$(E) [STRIP] $(OUTPUT)
 	$(Q)$(STRIP) $(OUTPUT)
+
+# A distributable archive: the built library plus every file in config/. Goes
+# in release-<cpu>/ next to build-<cpu>/, and "make clean" removes it with the
+# rest. .tar.gz everywhere except the Windows cross-build, which gets .zip.
+#
+# The files are staged in a directory named after the release and packed from
+# there, so the archive unpacks into one directory instead of over whatever
+# the user happens to be standing in. OpenTDM reads its .cfg files from the
+# game directory itself, not a config/ subdirectory, so everything sits side
+# by side ready to be copied across.
+#
+# The library is NOT stripped. Run "make strip" first for a smaller archive.
+RELEASEDIR ?= release-$(CPU)
+RELEASENAME := opentdm-$(VER)-$(CPU)
+RELEASESTAGE := $(RELEASEDIR)/$(RELEASENAME)
+CONFIGS := $(wildcard config/*)
+
+ifdef CONFIG_WINDOWS
+    RELEASEARCHIVE := $(RELEASEDIR)/$(RELEASENAME).zip
+else
+    RELEASEARCHIVE := $(RELEASEDIR)/$(RELEASENAME).tar.gz
+endif
+
+release: $(RELEASEARCHIVE)
+
+$(RELEASEARCHIVE): $(OUTPUT) $(CONFIGS)
+	$(E) [STAGE] $(RELEASESTAGE)
+	$(Q)$(RM) -r $(RELEASESTAGE)
+	$(Q)mkdir -p $(RELEASESTAGE)
+	$(Q)cp $(OUTPUT) $(RELEASESTAGE)/
+	$(Q)cp $(CONFIGS) $(RELEASESTAGE)/
+	$(E) [PACK] $@
+	$(Q)$(RM) $@
+ifdef CONFIG_WINDOWS
+	$(Q)cd $(RELEASEDIR) && zip -q -r $(RELEASENAME).zip $(RELEASENAME)
+else
+	$(Q)tar -czf $@ -C $(RELEASEDIR) $(RELEASENAME)
+endif
+	$(Q)$(RM) -r $(RELEASESTAGE)
 
 # Show the oldest glibc the library will load on, and the symbols that need
 # it. A library only runs on the glibc it was built against or newer, so a
