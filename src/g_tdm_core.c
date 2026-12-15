@@ -440,6 +440,19 @@ void TDM_BeginMatch(void) {
 }
 
 /**
+ * X position that centers text on the 36-character-wide scoreboard. Text too
+ * wide to center starts at the left margin instead of off the left edge.
+ */
+static int TDM_ScoreBoardCenterX(const char *text) {
+    int pad = 36 - (int) strlen(text);
+
+    if (pad < 0) {
+        pad = 0;
+    }
+    return (pad / 2) * 8 + 8;
+}
+
+/**
  * Display TDM scoreboard. Must be unicast or multicast after calling this
  * function.
  */
@@ -596,7 +609,7 @@ char* TDM_ScoreBoardString(edict_t *ent) {
         if (!ent) {
             snprintf(header, sizeof(header), "oldscoreboard: %s", level.mapname);
             sprintf(string + strlen(string), "xv %d yv 24 string2 \"%s\" ",
-                    (int) ((36 - strlen(header)) / 2) * 8 + 8, header);
+                    TDM_ScoreBoardCenterX(header), header);
         }
 
         // headers
@@ -604,13 +617,13 @@ char* TDM_ScoreBoardString(edict_t *ent) {
                 MAX_TEAMNAME_LENGTH - 1, teaminfo[firstteam].name, averageping[firstteam - 1],
                 MAX_TEAMSKIN_LENGTH - 1, teaminfo[firstteam].skin);
         sprintf(string + strlen(string), "xv %d yv 40 string \"%s\" ",
-                (int) ((36 - strlen(header)) / 2) * 8 + 8, header);
+                TDM_ScoreBoardCenterX(header), header);
 
         snprintf(header, sizeof(header), "%.*s:%.f(%.*s)",
                 MAX_TEAMNAME_LENGTH - 1, teaminfo[secondteam].name, averageping[secondteam - 1],
                 MAX_TEAMSKIN_LENGTH - 1, teaminfo[secondteam].skin);
         sprintf(string + strlen(string), "xv %d yv %d string \"%s\" ",
-                (int) ((36 - strlen(header)) / 2) * 8 + 8, offset + 40, header);
+                TDM_ScoreBoardCenterX(header), offset + 40, header);
 
         sprintf(string + strlen(string),
                 "xv 8 yv 48 string2 \" Name            Frags Dths Net Ping\" ");
@@ -783,7 +796,7 @@ char* TDM_ScoreBoardString(edict_t *ent) {
                     "xv %d yv 40 string \"%s\" "
                     // draw name on X=0 later, so we don't have to set it for all the players below
                             "xv 264 yv 48 string2 \"Ping\" xv 8 string2 \" Name\" ",
-                    (int) ((36 - strlen(header)) / 2) * 8 + 8, header);
+                    TDM_ScoreBoardCenterX(header), header);
         }
         if (total[secondteam - 1] > 0) {
             snprintf(header, sizeof(header), "%.*s:%.f(%.*s)",
@@ -793,7 +806,7 @@ char* TDM_ScoreBoardString(edict_t *ent) {
                     "xv %d yv %d string \"%s\" "
                     // draw name on X=0 later, so we don't have to set it for all the players below
                             "xv 264 yv %d string2 \"Ping\" xv 8 string2 \" Name\" ",
-                    (int) ((36 - strlen(header)) / 2) * 8 + 8, offset + 40,
+                    TDM_ScoreBoardCenterX(header), offset + 40,
                     header, offset + 48);
         }
 
