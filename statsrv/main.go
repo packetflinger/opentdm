@@ -5,8 +5,9 @@
 //	GET /stats?since=2026-10-01[&limit=N][&token=T]
 //
 // POST requires "Authorization: Bearer <token>" with the game server's
-// g_stats_token. GET requires the shared -get-token in the query string when
-// one is set.
+// g_stats_token. GET requires one of the reader tokens in the query string
+// when -get-tokens or -get-token is set. The -get-tokens file is re-read on
+// SIGHUP (systemctl reload statsrv).
 package main
 
 import (
@@ -20,8 +21,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -40,7 +43,7 @@ type server struct {
 	maxLimit  int
 	maxBody   int64
 	postToken string
-	getToken  string
+	getTokens *getTokens
 }
 
 func main() {
@@ -50,7 +53,8 @@ func main() {
 	maxLimit := flag.Int("max", 100, "most matches returned by one GET")
 	maxBody := flag.Int64("maxbody", 1<<20, "largest POST body accepted, in bytes")
 	postToken := flag.String("post-token", "", "token game servers must send to POST stats (their g_stats_token), required")
-	getToken := flag.String("get-token", "", "token required to GET stats, blank allows anyone")
+	getToken := flag.String("get-token", "", "a token allowed to GET stats, logged as \"get-token\"")
+	getTokensPath := flag.String("get-tokens", "", "file of \"name token\" lines allowed to GET stats, re-read on SIGHUP")
 	flag.Parse()
 
 	// checked before logging moves to the file so it shows on the console
@@ -68,6 +72,12 @@ func main() {
 		log.Fatalf("-max must be at least 1")
 	}
 
+	getTokens, err := newGetTokens(*getTokensPath, *getToken)
+	if err != nil {
+		log.Fatalf("reading GET tokens: %v", err)
+	}
+	go reloadOnHangup(getTokens)
+
 	db, err := openDB(*dbPath)
 	if err != nil {
 		log.Fatalf("opening database %s: %v", *dbPath, err)
@@ -79,7 +89,7 @@ func main() {
 		maxLimit:  *maxLimit,
 		maxBody:   *maxBody,
 		postToken: *postToken,
-		getToken:  *getToken,
+		getTokens: getTokens,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /stats", s.postStats)
@@ -94,8 +104,10 @@ func main() {
 		IdleTimeout:       120 * time.Second,
 	}
 	log.Printf("listening on %s, database %s", *addr, *dbPath)
-	if *getToken == "" {
-		log.Printf("no -get-token, anyone can GET stats")
+	if getTokens.required {
+		log.Printf("%d GET tokens loaded", getTokens.count())
+	} else {
+		log.Printf("no -get-tokens or -get-token, anyone can GET stats")
 	}
 	log.Fatal(srv.ListenAndServe())
 }
@@ -154,7 +166,8 @@ func (s *server) postStats(w http.ResponseWriter, r *http.Request) {
 func (s *server) getStats(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
-	if s.getToken != "" && !tokenMatches(q.Get("token"), s.getToken) {
+	reader, ok := s.getTokens.match(q.Get("token"))
+	if !ok {
 		s.fail(w, r, http.StatusUnauthorized, "missing or wrong token")
 		return
 	}
@@ -191,14 +204,35 @@ func (s *server) getStats(w http.ResponseWriter, r *http.Request) {
 		matches = matches[:limit]
 	}
 
-	log.Printf("%s: GET since %s, returned %d matches", r.RemoteAddr,
-		since.Format(timeFormat), len(matches))
+	by := ""
+	if reader != "" {
+		by = " by " + reader
+	}
+	log.Printf("%s: GET since %s%s, returned %d matches", r.RemoteAddr,
+		since.Format(timeFormat), by, len(matches))
 	writeJSON(w, http.StatusOK, map[string]any{
 		"since":   since.Format(timeFormat),
 		"count":   len(matches),
 		"more":    more,
 		"matches": matches,
 	})
+}
+
+// reloadOnHangup re-reads the GET token file each time statsrv gets SIGHUP.
+func reloadOnHangup(t *getTokens) {
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	for range hup {
+		if t.path == "" {
+			log.Printf("SIGHUP: no -get-tokens file to reload")
+			continue
+		}
+		if err := t.reload(); err != nil {
+			log.Printf("SIGHUP: keeping the old GET tokens, %v", err)
+			continue
+		}
+		log.Printf("SIGHUP: reloaded %s, %d GET tokens", t.path, t.count())
+	}
 }
 
 func parseSince(v string) (time.Time, error) {

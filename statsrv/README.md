@@ -52,7 +52,8 @@ from `schema.sql` (built into the binary) every time it starts.
 | `-max`     | `100`         | Most matches a single GET can return         |
 | `-maxbody` | `1048576`     | Largest POST body accepted, in bytes         |
 | `-post-token` | *(none)*   | Token game servers must send to POST stats; must match their `g_stats_token`. **Required**, statsrv won't start without it |
-| `-get-token`  | *(none)*   | Token needed to GET stats, passed as `?token=`. Blank lets anyone read them |
+| `-get-tokens` | *(none)*  | File of named tokens allowed to GET stats, see [Tokens](#tokens). Re-read on `SIGHUP` |
+| `-get-token`  | *(none)*   | A single token allowed to GET stats, for when you don't need a file |
 
 Examples:
 
@@ -61,7 +62,10 @@ Examples:
 # anyone can read the stats
 ./statsrv -post-token s3cret
 
-# also require a token to read the stats
+# require a token from the file to read the stats
+./statsrv -post-token s3cret -get-tokens get-tokens
+
+# or require a single token
 ./statsrv -post-token s3cret -get-token readme
 
 # a different port
@@ -88,19 +92,44 @@ A missing or wrong token gets a `401`.
 - **POST** needs the `-post-token` value in an `Authorization: Bearer <token>`
   header. Every game server sends its `g_stats_token` cvar this way, so set
   `-post-token` to the same value you give the game servers.
-- **GET** needs the `-get-token` value, if one is set, in the `token` query
-  parameter: `/stats?since=2026-10-01&token=readme`. It's one token shared by
-  everyone you want to let read the stats, such as a website or a Discord
-  bot. It controls who may read the stats, not who someone is.
+- **GET** needs a reader token in the `token` query parameter:
+  `/stats?since=2026-10-01&token=9f2c4e...`, when `-get-tokens` or
+  `-get-token` is set. Without either, anyone can read the stats.
 
-Because the GET token is part of the URL, it can end up in browser history
-and in the logs of any proxy in front of statsrv. statsrv blanks it out in
-its own log.
+### Reader tokens
 
-statsrv only speaks plain HTTP, so tokens cross the network unencrypted.
+Give each person or program that reads the stats its own token, so you can
+revoke one without affecting the others. List them in a file, one name and
+token per line, and pass the file with `-get-tokens`:
 
-statsrv only speaks plain HTTP. If you need HTTPS, put it behind a reverse
-proxy such as nginx or Caddy.
+```
+# name      token
+website     9f2c4e0b7d1a...
+discordbot  71ab03c95e2f...
+alice       c4d1e8a6f0b3...
+```
+
+- Lines starting with `#` and blank lines are ignored. Names and tokens must
+  each be unique.
+- The name of the token used is logged with every read, for example
+  `GET since 2026-10-01T00:00:00Z by discordbot`.
+- To make a token: `openssl rand -hex 16`
+- To revoke one, delete or comment out its line.
+
+statsrv re-reads the file when it gets `SIGHUP`, so changes take effect
+without a restart: `systemctl reload statsrv`, or `kill -HUP <pid>`. If the
+edited file has a mistake, statsrv logs it and keeps the tokens it had.
+
+An empty file lets nobody read the stats; it doesn't open them to everyone.
+`-get-token` adds one more token, logged as `get-token`, and can be used with
+or without a file.
+
+Because the token is part of the URL, it can end up in browser history and in
+the logs of any proxy in front of statsrv. statsrv blanks it out in its own
+log.
+
+statsrv only speaks plain HTTP, so tokens cross the network unencrypted. If
+you need HTTPS, put it behind a reverse proxy such as nginx or Caddy.
 
 ### As a systemd service
 
@@ -111,15 +140,29 @@ log in `/var/log/statsrv`; systemd creates both directories.
 ```sh
 make statsrv
 sudo cp statsrv /usr/local/bin/
+sudo install -D -m 644 /dev/null /etc/statsrv/get-tokens
 sudo cp statsrv.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now statsrv
 ```
 
 Before starting it, change `-post-token` on the `ExecStart=` line to match
-your game servers' `g_stats_token`, and add `-get-token` if you want reads to
-need a token. To change the flags later, edit the `ExecStart=` line, or run
-`systemctl edit statsrv` to override it.
+your game servers' `g_stats_token`, and add your readers' tokens to
+`/etc/statsrv/get-tokens`. To change the flags later, edit the `ExecStart=`
+line, or run `systemctl edit statsrv` to override it. To let anyone read the
+stats, remove `-get-tokens` from it.
+
+To add or revoke a reader:
+
+```sh
+sudoedit /etc/statsrv/get-tokens
+sudo systemctl reload statsrv
+```
+
+The service runs as a dynamic user that systemd creates when it starts, and
+that user can't own a file in `/etc`, so the token file has to be
+world-readable (644). On a machine other people can log into, they could read
+the tokens.
 
 ## Configuring the game server
 
@@ -170,13 +213,14 @@ Returns the matches that ended at or after `since`, oldest first.
 
 `limit` asks for fewer matches. It can't go above `-max`.
 
-`token` is required when statsrv runs with `-get-token`, and must match it.
+`token` is required when statsrv runs with `-get-tokens` or `-get-token`, and
+must be one of the reader tokens.
 
 ```sh
 curl 'http://localhost:47910/stats?since=2026-10-01'
 curl 'http://localhost:47910/stats?since=2026-10-01T18:30:00Z&limit=10'
 
-# when statsrv runs with -get-token readme
+# when statsrv runs with -get-token readme, or "readme" is in the token file
 curl 'http://localhost:47910/stats?since=2026-10-01&token=readme'
 ```
 
@@ -245,8 +289,8 @@ Only clients that send the `-post-token` value can add matches. Change it
 from the game's default of `changeme`, because anyone who knows the token can
 add made-up matches.
 
-Without `-get-token`, anyone who can reach the port can read every match,
-including each player's `stats_id`.
+Without `-get-tokens` or `-get-token`, anyone who can reach the port can read
+every match, including each player's `stats_id`.
 
 Tokens are sent over plain HTTP, so anyone who can watch the traffic between
 a client and statsrv can read them. For more protection, firewall the port so
