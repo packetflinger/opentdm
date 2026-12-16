@@ -9,27 +9,32 @@ import (
 	"sync"
 )
 
-// namedToken is one reader's GET token, named so the log can say who read
-// the stats and so one can be revoked without touching the others.
+// namedToken is one client's token, named so the log can say who used it
+// and so one can be revoked without touching the others.
 type namedToken struct {
 	name  string
 	token string
 }
 
-// getTokens is the set of tokens allowed to GET stats. It's replaced as a
-// whole when the token file is reloaded, so readers never see half a file.
-type getTokens struct {
+// tokenSet is the set of tokens allowed to GET or to POST stats: the lines
+// of a token file plus an optional single token from a flag. The list is
+// replaced as a whole when the file is reloaded, so requests never see half
+// a file.
+type tokenSet struct {
+	kind     string // "GET" or "POST", for log messages
 	mu       sync.RWMutex
-	path     string       // -get-tokens file, "" if none
-	flag     *namedToken  // -get-token, nil if none
+	path     string       // token file, "" if none
+	flag     *namedToken  // single token from the flag, nil if none
 	tokens   []namedToken // from the file, then the flag
-	required bool         // false only when neither -get-token nor -get-tokens is set
+	required bool         // false only when neither a file nor a flag token is set
 }
 
-func newGetTokens(path, flagToken string) (*getTokens, error) {
-	t := &getTokens{path: path, required: path != "" || flagToken != ""}
+// newTokenSet loads the token file at path, if any, plus flagToken, which is
+// logged under flagName.
+func newTokenSet(kind, path, flagName, flagToken string) (*tokenSet, error) {
+	t := &tokenSet{kind: kind, path: path, required: path != "" || flagToken != ""}
 	if flagToken != "" {
-		t.flag = &namedToken{name: "get-token", token: flagToken}
+		t.flag = &namedToken{name: flagName, token: flagToken}
 	}
 	if err := t.reload(); err != nil {
 		return nil, err
@@ -38,8 +43,8 @@ func newGetTokens(path, flagToken string) (*getTokens, error) {
 }
 
 // reload re-reads the token file. On any error the current tokens are kept,
-// so a typo in the file doesn't lock every reader out.
-func (t *getTokens) reload() error {
+// so a typo in the file doesn't lock every client out.
+func (t *tokenSet) reload() error {
 	var tokens []namedToken
 	if t.path != "" {
 		var err error
@@ -61,7 +66,7 @@ func (t *getTokens) reload() error {
 // When no tokens are configured at all, everyone matches with an empty name.
 // Every token is compared in constant time, so timing doesn't reveal which
 // one came close.
-func (t *getTokens) match(got string) (string, bool) {
+func (t *tokenSet) match(got string) (string, bool) {
 	if !t.required {
 		return "", true
 	}
@@ -80,7 +85,7 @@ func (t *getTokens) match(got string) (string, bool) {
 	return name, found
 }
 
-func (t *getTokens) count() int {
+func (t *tokenSet) count() int {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	return len(t.tokens)

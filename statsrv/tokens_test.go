@@ -17,7 +17,7 @@ func writeTokens(t *testing.T, content string) string {
 
 func TestGetTokensMatch(t *testing.T) {
 	path := writeTokens(t, "# name token\n\nwebsite aaa\n  alice   bbb  \n")
-	gt, err := newGetTokens(path, "ccc")
+	gt, err := newTokenSet("GET", path, "get-token", "ccc")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestGetTokensMatch(t *testing.T) {
 }
 
 func TestGetTokensNoneConfigured(t *testing.T) {
-	gt, err := newGetTokens("", "")
+	gt, err := newTokenSet("GET", "", "get-token", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestGetTokensNoneConfigured(t *testing.T) {
 }
 
 func TestGetTokensEmptyFileAllowsNobody(t *testing.T) {
-	gt, err := newGetTokens(writeTokens(t, "# everyone revoked\n"), "")
+	gt, err := newTokenSet("GET", writeTokens(t, "# everyone revoked\n"), "get-token", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestGetTokensEmptyFileAllowsNobody(t *testing.T) {
 
 func TestGetTokensReload(t *testing.T) {
 	path := writeTokens(t, "website aaa\nalice bbb\n")
-	gt, err := newGetTokens(path, "")
+	gt, err := newTokenSet("GET", path, "get-token", "")
 	if err != nil {
 		t.Fatal(err)
 	}
