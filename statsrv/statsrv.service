@@ -1,13 +1,20 @@
 # Install:
 #   go build -o /usr/local/bin/statsrv .
+#   install -D -m 644 /dev/null /etc/statsrv/post-tokens
+#   install -D -m 644 /dev/null /etc/statsrv/get-tokens
 #   cp statsrv.service /etc/systemd/system/
 #   systemctl daemon-reload && systemctl enable --now statsrv
 #
 # The database lives in /var/lib/statsrv and the log in /var/log/statsrv,
 # both created by systemd and owned by the dynamic service user.
 #
-# Set -post-token to your game servers' g_stats_token before starting it, and
-# add -get-token <token> to require a token for reading stats.
+# Game servers' tokens (their g_stats_token) go in /etc/statsrv/post-tokens
+# and readers' tokens in /etc/statsrv/get-tokens, one "name token" per line.
+# After editing either, "systemctl reload statsrv" picks up the change without
+# a restart. The service runs as a dynamic user, so the files have to be
+# world-readable (644). An empty post-tokens file lets no game server send
+# stats, and an empty get-tokens file lets nobody read them; remove
+# -get-tokens to let anyone read them.
 
 [Unit]
 Description=OpenTDM match stats server
@@ -16,7 +23,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/statsrv -addr :47910 -db /var/lib/statsrv/stats.db -log /var/log/statsrv/statsrv.log -post-token changeme
+ExecStart=/usr/local/bin/statsrv -addr :47910 -db /var/lib/statsrv/stats.db -log /var/log/statsrv/statsrv.log -post-tokens /etc/statsrv/post-tokens -get-tokens /etc/statsrv/get-tokens
+ExecReload=/bin/kill -HUP $MAINPID
 Restart=always
 RestartSec=5
 
