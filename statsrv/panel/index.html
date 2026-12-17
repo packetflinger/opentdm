@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>statsrv test panel</title>
+<style>
+  :root{
+    --bg:#f2f4f8; --panel:#ffffff; --panel2:#f7f9fc; --border:#e6e9f0;
+    --accent:#2f6feb; --accent2:#0ea5e9;
+    --red:#ef4444; --blue:#2f6feb; --home:var(--red); --away:var(--blue);
+    --text:#0f172a; --muted:#64748b; --good:#16a34a; --bad:#dc2626; --purple:#7c3aed;
+    --radius-lg:16px; --radius-md:10px;
+    --shadow:0 1px 2px rgba(15,23,42,.04), 0 10px 26px rgba(15,23,42,.06);
+    --hover:rgba(47,111,235,.05);
+    --win-bg:rgba(22,163,74,.12); --loss-bg:rgba(220,38,38,.10);
+  }
+  [data-theme="dark"]{
+    --bg:#0a1020; --panel:#111a2e; --panel2:#0d1526; --border:#1e2a42;
+    --accent:#4c8dff; --accent2:#22d3ee;
+    --red:#f87171; --blue:#60a5fa; --home:var(--red); --away:var(--blue);
+    --text:#e8edf7; --muted:#8fa0bd; --good:#22c55e; --bad:#f87171; --purple:#a78bfa;
+    --shadow:none; --hover:rgba(255,255,255,.04);
+    --win-bg:rgba(34,197,94,.16); --loss-bg:rgba(248,113,113,.15);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg); color:var(--text);
+    font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    padding:32px 24px; max-width:1100px; margin:0 auto; letter-spacing:-.01em}
+  button,input,select{font-family:inherit}
+  h1{font-size:2rem; font-weight:800; letter-spacing:-.02em; line-height:1.15}
+  h1 span{color:var(--red)}
+  .title-row{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:4px}
+  .title-actions{display:flex; align-items:center; gap:12px}
+  .status{font-size:.8rem; color:var(--muted); display:flex; align-items:center}
+  .dot{display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--good); margin-right:6px}
+  .dot.err{background:var(--bad)}
+  #themeToggle{background:var(--panel); color:var(--text); border:1px solid var(--border);
+    border-radius:var(--radius-md); font-size:1.05rem; padding:8px 14px; cursor:pointer;
+    box-shadow:var(--shadow); transition:transform .15s ease}
+  #themeToggle:hover{transform:scale(1.08)}
+  #settingsBtn{background:var(--panel); color:var(--text); border:1px solid var(--border);
+    border-radius:var(--radius-md); font-size:1.05rem; padding:8px 14px; cursor:pointer; box-shadow:var(--shadow)}
+  #settingsBtn:hover{background:var(--panel2)}
+  .hidden{display:none !important}
+  .sub{color:var(--muted); font-size:.95rem; margin-bottom:24px}
+
+  .panel{background:var(--panel); border:1px solid var(--border); box-shadow:var(--shadow);
+    border-radius:var(--radius-lg); padding:22px 24px; margin-bottom:20px}
+  .panel h2{font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:16px}
+  .panel-head{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap}
+  .panel-head h2{margin-bottom:0}
+  .btn{background:var(--accent); color:#fff; border:none; border-radius:var(--radius-md);
+    padding:9px 16px; font-size:.82rem; font-weight:600; cursor:pointer; transition:filter .15s}
+  .btn:hover{filter:brightness(1.08)}
+  .btn.secondary{background:var(--panel); color:var(--text); border:1px solid var(--border)}
+  .btn.secondary:hover{filter:none; background:var(--panel2)}
+
+  /* search */
+  .search-row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+  .search-row select, .search-row input{background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    border-radius:var(--radius-md); padding:10px 14px; font-size:.9rem}
+  [data-theme="dark"] .search-row input[type=date]{color-scheme:dark}
+  .search-row select:focus, .search-row input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(47,111,235,.14)}
+  .search-row input[type=text]{flex:1; min-width:180px}
+  .search-row label{font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted)}
+
+  /* tables */
+  table{width:100%; border-collapse:collapse; font-size:.88rem}
+  th,td{padding:10px 12px; text-align:left}
+  th{color:var(--muted); font-weight:600; font-size:.7rem; text-transform:uppercase; letter-spacing:1px; border-bottom:1px solid var(--border)}
+  tbody tr{border-bottom:1px solid var(--border)}
+  tbody tr:hover{background:var(--hover)}
+  tbody tr.clickable-row{cursor:pointer}
+  tbody tr.row-win{background:var(--win-bg); box-shadow:inset 3px 0 0 var(--good)}
+  tbody tr.row-loss{background:var(--loss-bg); box-shadow:inset 3px 0 0 var(--bad)}
+  .empty-row td{text-align:center; color:var(--muted); padding:24px}
+
+  /* match list */
+  th.col-date{width:19%} th.col-server{width:11%} th.col-map{width:17%} th.col-team{width:42%} th.col-score{width:11%; text-align:right}
+  td.date{color:var(--muted); white-space:nowrap; font-size:.82rem}
+  td.server{white-space:nowrap}
+  td.map{font-weight:600; white-space:nowrap}
+  td.teams, td.score{font-weight:600}
+  td.teams{max-width:0}
+  td.teams .side{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.4}
+  td.teams .names{font-weight:500}
+  td.score{white-space:nowrap; font-variant-numeric:tabular-nums}
+  td.score .side{display:block; text-align:right; line-height:1.4}
+  td .side + .side{margin-top:3px}
+  td .side.win{color:var(--blue)} td .side.lose{color:var(--red)} td .side.draw{color:var(--muted)}
+  .tag{margin-left:6px; padding:1px 6px; border-radius:6px; font-size:.68rem; font-weight:600; text-transform:uppercase;
+    letter-spacing:.04em; color:var(--muted); border:1px solid var(--border)}
+  .pagination{display:flex; justify-content:center; align-items:center; gap:10px; margin-top:16px; font-size:.85rem}
+  .pagination button{background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    border-radius:var(--radius-md); padding:7px 14px; cursor:pointer; font-weight:500}
+  .pagination button:not(:disabled):hover{border-color:var(--accent); color:var(--accent)}
+  .pagination button:disabled{opacity:.4; cursor:not-allowed}
+  .pagination .info{color:var(--muted)}
+  .error-line{color:var(--bad); font-size:.85rem; margin-bottom:12px}
+  .error-line:empty{display:none}
+  @media(max-width:600px){
+    body{padding:20px 12px}
+    #matchRows td, #matchTable th{padding:9px 6px}
+    #matchRows td.date{white-space:normal; font-size:.78rem}
+    th.col-server, #matchRows td.server, #matchRows .yr{display:none}
+    th.col-date, th.col-map, th.col-score{width:auto} th.col-team{width:100%}
+  }
+
+  /* traffic */
+  .tabs{display:flex; gap:4px; background:var(--panel2); border:1px solid var(--border); border-radius:var(--radius-md); padding:3px}
+  .tabs button{border:none; background:transparent; color:var(--muted); padding:6px 12px; border-radius:8px; font-size:.8rem; font-weight:600; cursor:pointer}
+  .tabs button.on{background:var(--accent); color:#fff}
+  .check{font-size:.82rem; color:var(--muted); display:flex; align-items:center; gap:6px; cursor:pointer}
+  .traffic-scroll{max-height:360px; overflow:auto; margin:0 -24px -22px; border-top:1px solid var(--border)}
+  table.log{font-size:.82rem}
+  table.log th{position:sticky; top:0; background:var(--panel); z-index:1}
+  table.log td{padding:7px 12px; white-space:nowrap; color:var(--muted)}
+  table.log td:first-child, table.log th:first-child{padding-left:24px}
+  table.log td.detail{white-space:normal; color:var(--text); width:100%}
+  table.log tr.fail{background:var(--loss-bg)}
+  .mono{font-family:Consolas,Menlo,monospace; font-size:.8rem}
+  .badge{font-size:.65rem; font-weight:700; color:#fff; padding:2px 8px; border-radius:4px; text-transform:uppercase; letter-spacing:.5px}
+  .badge.in{background:var(--accent)} .badge.out{background:var(--purple)} .badge.system,.badge.other{background:var(--muted)}
+  .ok{color:var(--good); font-weight:700} .bad{color:var(--bad); font-weight:700}
+  .view{color:var(--accent); font-weight:600; margin-left:6px}
+  @media(max-width:700px){ table.log .hide-sm{display:none} }
+
+  .site-foot{display:flex; justify-content:center; flex-wrap:wrap; gap:6px 22px; margin:8px 0 4px;
+    padding-top:18px; border-top:1px solid var(--border); color:var(--muted); font-size:.82rem}
+  .site-foot b{color:var(--text); font-weight:700; font-variant-numeric:tabular-nums}
+  .site-foot .live b{color:var(--good)}
+  .site-foot .ver{font-variant-numeric:tabular-nums}
+
+  /* ---------- match modal ---------- */
+  .modal-overlay{display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:1000;
+    align-items:flex-start; justify-content:center; overflow-y:auto; padding:40px 16px}
+  .modal-overlay.open{display:flex}
+  .modal-box{background:var(--bg); border-radius:12px; max-width:1200px; width:100%; padding:24px;
+    position:relative; box-shadow:0 10px 40px rgba(0,0,0,.35)}
+  .modal-close{position:absolute; top:14px; right:16px; background:var(--panel2); border:1px solid var(--border);
+    color:var(--text); border-radius:8px; width:32px; height:32px; font-size:1rem; cursor:pointer; line-height:1}
+  .modal-close:hover{color:var(--accent)}
+
+  /* ---------- settings ---------- */
+  .settings-box{max-width:520px}
+  .settings-box h2{font-size:1.15rem; font-weight:700; margin-bottom:6px}
+  .settings-box p{color:var(--muted); font-size:.88rem; margin-bottom:18px}
+  .field{display:flex; flex-direction:column; gap:6px; margin-bottom:14px}
+  .field label{font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted)}
+  .field .hint{font-size:.8rem; color:var(--muted)}
+  .field input{background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    border-radius:var(--radius-md); padding:10px 14px; font-size:.9rem; font-family:inherit}
+  .field input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(47,111,235,.14)}
+  .field input:disabled{opacity:.6}
+  .settings-actions{display:flex; gap:10px; align-items:center; margin-top:6px}
+  .settings-box code{font-size:.82rem; background:var(--panel2); padding:1px 5px; border-radius:4px}
+  .settings-msg{font-size:.85rem; margin-top:12px}
+  .settings-msg.bad{color:var(--bad)}
+  .settings-msg.good{color:var(--good)}
+  .settings-msg:empty{display:none}
+
+  .m-top{padding-right:60px}
+  .match-header{display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; font-size:.95rem}
+  .mh-map{font-size:1.3rem; font-weight:800; letter-spacing:1px; color:var(--accent); text-transform:uppercase}
+  .mh-sep{color:var(--muted)}
+  .mh-server{font-weight:600}
+  .mh-date{color:var(--muted)}
+  .mh-file{color:var(--muted); font-family:Consolas,Menlo,monospace; font-size:.8rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%}
+  .result-line{text-align:center; font-size:1.1rem; padding:10px; border-radius:8px; font-weight:600; background:var(--panel2); margin:14px 0 12px}
+  .result-line .w{color:var(--good)} .result-line .l{color:var(--bad)} .result-line .dim{color:var(--muted); font-size:.85rem}
+  .spec-list{color:var(--muted); font-size:.85rem}
+  .spec-list span{margin-right:16px}
+  .spec-title{font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:1px}
+  .meta-line{color:var(--muted); font-size:.78rem; margin-top:8px}
+
+  .scoreboard{display:flex; gap:16px; align-items:flex-start; margin-bottom:20px}
+  .team{flex:1; min-width:0; background:var(--panel2); border-radius:10px; overflow:hidden; border:1px solid var(--border)}
+  .team .team-head{padding:10px 16px; display:flex; justify-content:space-between; align-items:center; font-weight:700}
+  .home-won{--home:var(--blue); --away:var(--red)}
+  .team.home .team-head{background:color-mix(in srgb, var(--home) 15%, transparent); border-bottom:2px solid var(--home)}
+  .team.away .team-head{background:color-mix(in srgb, var(--away) 13%, transparent); border-bottom:2px solid var(--away)}
+  .team .team-name{font-size:1.1rem; letter-spacing:1px}
+  .team.home .team-name, .team.home .team-score{color:var(--home)}
+  .team.away .team-name, .team.away .team-score{color:var(--away)}
+  .team .team-score{font-size:1.8rem; font-weight:800}
+  .team-sub{padding:6px 16px; font-size:.75rem; color:var(--muted); border-bottom:1px solid var(--border)}
+  .winner-badge{display:inline-block; font-size:.65rem; padding:2px 8px; border-radius:4px; background:var(--good); color:#fff; font-weight:700; margin-left:8px; vertical-align:middle; letter-spacing:0}
+  .modal-box table{font-size:.88rem}
+  .modal-box th,.modal-box td{padding:7px 12px; text-align:right}
+  .modal-box th:first-child,.modal-box td:first-child{text-align:left}
+  .team > table{table-layout:fixed}
+  .team > table th:first-child{width:36%}
+  .team > table td.name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .pd-scroll{overflow-x:auto}
+  tr.player{cursor:pointer}
+  tr.player td.name{font-weight:600}
+  tr.player td.name::before{content:"▸"; color:var(--muted); display:inline-block; width:14px; transition:transform .15s}
+  tr.player.open td.name::before{transform:rotate(90deg)}
+  td.ping{color:var(--muted)}
+  .net-pos{color:var(--good)} .net-neg{color:var(--bad)}
+  tr.pdetail{background:var(--panel)}
+  tr.pdetail:hover{background:var(--panel)}
+  tr.pdetail > td{padding:10px 12px 14px !important; text-align:left !important}
+  .pd-grid{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px}
+  .pd-chip{background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:4px 9px; font-size:.78rem; color:var(--muted)}
+  .pd-chip b{color:var(--text); font-variant-numeric:tabular-nums}
+  .pd-chip.ra b{color:#ef4444} .pd-chip.ya b{color:#eab308} .pd-chip.ga b{color:#22c55e} .pd-chip.mh b{color:#3b82f6} .pd-chip.quad b{color:#8b5cf6}
+  table.wtab{font-size:.78rem; background:var(--panel2); border-radius:8px; overflow:hidden}
+  .modal-box table.wtab th, .modal-box table.wtab td{padding:4px 6px}
+  .modal-box table.wtab th{font-size:.6rem; letter-spacing:.3px}
+  table.wtab td.wname{display:flex; align-items:center; gap:6px; white-space:nowrap}
+  .swatch{width:9px; height:9px; border-radius:2px; display:inline-block; flex-shrink:0}
+  .acc-high{color:var(--good); font-weight:700}
+
+  .m-bottom{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px}
+  .m-bottom .panel{margin-bottom:0; padding:16px 18px}
+  .m-bottom h2{margin-bottom:12px}
+  .m-sub{margin-top:20px}
+  .bars{display:flex; flex-direction:column; gap:8px}
+  .bar-row{display:grid; grid-template-columns:110px 1fr 52px; align-items:center; gap:10px; font-size:.82rem}
+  .bar-row .label{text-align:right; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .bar-track{background:var(--panel2); border-radius:5px; height:16px; overflow:hidden}
+  .bar-fill{height:100%; border-radius:5px; transition:width .6s ease}
+  .bar-row .count{text-align:right; font-weight:600; font-variant-numeric:tabular-nums}
+  .none{color:var(--muted); font-size:.85rem}
+
+  details.raw{margin-top:16px; background:var(--panel); border:1px solid var(--border); border-radius:var(--radius-lg); overflow:hidden}
+  details.raw summary{padding:14px 18px; cursor:pointer; font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted)}
+  details.raw pre{margin:0; padding:14px 18px; max-height:420px; overflow:auto; font-size:.75rem; line-height:1.5;
+    border-top:1px solid var(--border); background:var(--panel2); color:var(--text); font-family:Consolas,Menlo,monospace}
+  .copy-json{float:right; font-size:.72rem; padding:3px 10px}
+  .modal-err{text-align:center; color:var(--muted); padding:60px 0}
+
+  @media(max-width:900px){
+    .m-bottom{grid-template-columns:1fr}
+  }
+  @media(max-width:800px){
+    .scoreboard{flex-direction:column; align-items:stretch}
+    .modal-overlay{padding:12px 8px}
+    .modal-box{padding:14px}
+    .m-top{padding-right:24px; padding-top:48px}
+    .modal-box th,.modal-box td{padding:6px 7px}
+    .bar-row{grid-template-columns:90px 1fr 44px; gap:8px}
+  }
+</style>
+</head>
+<body>
+
+<div class="title-row">
+  <h1>stat<span>srv</span> test panel</h1>
+  <div class="title-actions">
+    <span class="status" id="status"><span class="dot"></span>loading…</span>
+    <button id="settingsBtn" title="statsrv address and token">⚙️</button>
+    <button id="themeToggle" title="Toggle dark / light mode">🌙</button>
+  </div>
+</div>
+<p class="sub" id="subtitle">Matches received by statsrv, and what it received and sent. LAN test panel.</p>
+
+<div class="panel" id="trafficPanel">
+  <div class="panel-head">
+    <h2>Traffic</h2>
+    <div class="tabs" id="logTabs">
+      <button class="on" data-k="all">All</button><button data-k="in">Incoming</button>
+      <button data-k="out">Outgoing</button><button data-k="system">System</button>
+    </div>
+    <label class="check"><input type="checkbox" id="onlyFail"> Errors only</label>
+    <label class="check"><input type="checkbox" id="hidePanel" checked> Hide this panel's own requests</label>
+  </div>
+  <div id="logError" class="error-line"></div>
+  <div class="traffic-scroll">
+    <table class="log">
+      <thead><tr><th>Time</th><th>Direction</th><th>Result</th><th class="hide-sm">Address</th><th class="hide-sm">Token</th><th>Details</th></tr></thead>
+      <tbody id="log"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Search</h2>
+  <div class="search-row">
+    <select id="serverSelect"><option value="">All servers</option></select>
+    <input type="text" id="playerInput" placeholder="Player name..." maxlength="64">
+    <label for="since">Since</label>
+    <input type="date" id="since">
+    <button class="btn" id="searchBtn">Search</button>
+    <button class="btn secondary" id="clearBtn">Clear</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2 id="listTitle">Last 10 Matches</h2>
+    <button class="btn" id="showAllBtn">Show All Matches</button>
+  </div>
+  <div id="matchError" class="error-line"></div>
+  <table id="matchTable">
+    <thead><tr><th class="col-date">Date</th><th class="col-server">Server</th><th class="col-map">Map</th><th class="col-team">Team</th><th class="col-score">Score</th></tr></thead>
+    <tbody id="matchRows"><tr class="empty-row"><td colspan="5">Loading matches from statsrv... the first load can take a minute.</td></tr></tbody>
+  </table>
+  <div class="pagination" id="pagination" style="display:none">
+    <button id="prevPage">‹ Previous</button>
+    <span class="info" id="pageInfo"></span>
+    <button id="nextPage">Next ›</button>
+  </div>
+</div>
+
+<footer class="site-foot">
+  <span><b id="statTotal">—</b> matches</span>
+  <span class="live" id="todayStat"><b id="statToday">—</b> received today</span>
+  <span id="trafficStats"><b id="statIn">—</b> incoming · <b id="statOut">—</b> outgoing · <b id="statRej">—</b> rejected</span>
+  <span class="ver" id="siteVersion"></span>
+</footer>
+
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal-box settings-box" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <button class="modal-close" id="settingsClose" title="Close">✕</button>
+    <h2 id="settingsTitle">Connect to statsrv</h2>
+    <p>The panel reads matches from statsrv's API with a reader token. Ask the statsrv owner for one.
+      The token is saved on this computer and is never sent to the browser.</p>
+    <form id="settingsForm">
+      <div class="field"><label for="apiUrl">statsrv address</label>
+        <input type="url" id="apiUrl" required placeholder="http://statsrv-host:47910" autocomplete="off"
+          aria-describedby="apiUrlHint">
+        <span class="hint" id="apiUrlHint">For example <code>http://statsrv-host:47910</code>: the computer statsrv
+          runs on and its port, 47910 unless its owner changed it.</span></div>
+      <div class="field"><label for="apiToken">Token</label>
+        <input type="password" id="apiToken" autocomplete="off" spellcheck="false"></div>
+      <div class="settings-actions">
+        <button class="btn" type="submit" id="settingsSave">Connect</button>
+        <button class="btn secondary" type="button" id="settingsCancel">Cancel</button>
+      </div>
+      <div class="settings-msg" id="settingsMsg"></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="matchModal">
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <button class="modal-close" id="modalClose" title="Close">✕</button>
+    <div id="modalContent"><div class="modal-err">Loading...</div></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = (n) => (n == null ? "—" : Number(n).toLocaleString("en-US"));
+const pad = (n) => String(n).padStart(2, "0");
+const localDate = (d) => d.toLocaleDateString("sv-SE");  // YYYY-MM-DD, local time
+function fmtDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return `${localDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function listDate(iso) {
+  const t = fmtDate(iso);
+  return /^\d{4}-/.test(t) ? `<span class="yr">${t.slice(0, 5)}</span>${esc(t.slice(5))}` : esc(t);
+}
+
+const state = { matches: [], byId: new Map(), server: "", player: "", mode: "recent", page: 1, perPage: 50,
+                events: [], panelReaders: ["panel"], tab: "all", lastStored: null };
+
+/* ---------- theme ---------- */
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  $("themeToggle").textContent = t === "dark" ? "☀️" : "🌙";
+  try { localStorage.setItem("statsrv-theme", t); } catch (e) {}
+}
+let savedTheme = "light";
+try { savedTheme = localStorage.getItem("statsrv-theme") || "light"; } catch (e) {}
+applyTheme(savedTheme);
+$("themeToggle").addEventListener("click", () =>
+  applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+
+/* ---------- match helpers ---------- */
+const serverOf = (m) => m.demo_hostname || m.source || "—";
+const teamName = (m, side) => side === "home" ? (m.home_team || "Home") : (m.away_team || "Away");
+const sidePlayers = (m, side) => (m.players || []).filter((p) => p.team === side)
+  .sort((a, b) => b.kills - a.kills || b.damage_dealt - a.damage_dealt);
+const isTdm = (m) => sidePlayers(m, "home").length > 1 || sidePlayers(m, "away").length > 1;
+function sideResult(m, side) {
+  if (m.home_score === m.away_score) return "draw";
+  const homeWon = m.home_score > m.away_score;
+  return (side === "home") === homeWon ? "win" : "lose";
+}
+function sideLabel(m, side) {
+  const names = sidePlayers(m, side).map((p) => p.name);
+  return isTdm(m) && names.length ? names.join(", ") : teamName(m, side);
+}
+function sideSpan(m, side, inner) {
+  const res = sideResult(m, side);
+  const tip = [sidePlayers(m, side).map((p) => p.name).join(", "), isTdm(m) ? "Team: " + teamName(m, side) : "",
+               res === "win" ? "winner" : res === "lose" ? "loser" : ""].filter(Boolean).join(" · ");
+  return `<div class="side ${res}" title="${esc(tip)}">${inner}</div>`;
+}
+function playerResult(m, q) {
+  if (!q) return "";
+  const p = (m.players || []).find((p) => (p.name || "").toLowerCase().includes(q));
+  if (!p) return "";
+  const r = sideResult(m, p.team);
+  return r === "win" ? "win" : r === "lose" ? "loss" : "";
+}
+
+/* ---------- match list ---------- */
+function filtered() {
+  const q = state.player.toLowerCase();
+  return state.matches.filter((m) =>
+    (!state.server || serverOf(m) === state.server) &&
+    (!q || (m.players || []).some((p) => (p.name || "").toLowerCase().includes(q))));
+}
+
+function renderList() {
+  const list = filtered();
+  let rows = list, title;
+  if (state.mode === "recent") {
+    rows = list.slice(0, 10);
+    title = "Last 10 Matches";
+    $("pagination").style.display = "none";
+    $("showAllBtn").style.display = list.length > 10 ? "inline-block" : "none";
+  } else {
+    const pages = Math.max(1, Math.ceil(list.length / state.perPage));
+    state.page = Math.min(state.page, pages);
+    rows = list.slice((state.page - 1) * state.perPage, state.page * state.perPage);
+    title = (state.server || state.player) ? `Search Results (${num(list.length)})` : `All Matches (${num(list.length)})`;
+    $("pagination").style.display = pages > 1 ? "flex" : "none";
+    $("showAllBtn").style.display = "none";
+    $("pageInfo").textContent = `Page ${state.page} / ${pages}`;
+    $("prevPage").disabled = state.page <= 1;
+    $("nextPage").disabled = state.page >= pages;
+  }
+  $("listTitle").textContent = title;
+  const q = state.player.toLowerCase();
+  $("matchRows").innerHTML = rows.length ? rows.map((m) => {
+    const res = playerResult(m, q);
+    return `<tr class="clickable-row${res ? " row-" + res : ""}" data-id="${m.id}"
+        ${res ? `title="${esc(state.player)} ${res === "win" ? "won" : "lost"} this match"` : ""}>
+      <td class="date">${listDate(m.time)}</td>
+      <td class="server">${esc(serverOf(m))}</td>
+      <td class="map">${esc(m.map || "?")}${(m.players || []).length === 0 ? '<span class="tag">no players</span>' : ""}</td>
+      <td class="teams">${["home", "away"].map((s) => sideSpan(m, s, `<span class="names">${esc(sideLabel(m, s))}</span>`)).join("")}</td>
+      <td class="score">${["home", "away"].map((s) => sideSpan(m, s, esc(num(s === "home" ? m.home_score : m.away_score)))).join("")}</td>
+    </tr>`;
+  }).join("") : `<tr class="empty-row"><td colspan="5">${state.matches.length ? "No results found." : "No matches stored since this date."}</td></tr>`;
+}
+
+function populateServers() {
+  const sel = $("serverSelect"), cur = sel.value;
+  const counts = new Map();
+  for (const m of state.matches) counts.set(serverOf(m), (counts.get(serverOf(m)) || 0) + 1);
+  const names = [...counts.keys()].sort();
+  sel.innerHTML = '<option value="">All servers</option>' +
+    names.map((s) => `<option value="${esc(s)}">${esc(s)} (${counts.get(s)})</option>`).join("");
+  sel.value = names.includes(cur) ? cur : "";
+}
+
+async function fetchMatches(since) {
+  const j = await (await fetch("/api/matches?since=" + encodeURIComponent(since))).json();
+  for (const m of j.matches || []) state.byId.set(m.id, m);
+  return j;
+}
+
+async function loadMatches() {
+  $("matchError").textContent = "";
+  try {
+    const j = await fetchMatches($("since").value);
+    state.matches = j.matches || [];
+    if (j.error) $("matchError").textContent = j.error;
+  } catch (err) {
+    $("matchError").textContent = "Could not load matches";
+  }
+  populateServers(); renderList(); renderFooter(); refreshMatchStatus();
+}
+
+/* ---------- traffic ---------- */
+const isPanel = (e) => e.kind === "out" && state.panelReaders.includes(e.who);
+function setStatus(ok, text) { $("status").innerHTML = `<span class="dot ${ok ? "" : "err"}"></span>${esc(text)}`; }
+
+function renderFooter() {
+  const real = state.events.filter((e) => !isPanel(e));
+  const today = localDate(new Date());
+  $("statTotal").textContent = num(state.matches.length);
+  $("statToday").textContent = num(real.filter((e) => e.kind === "in" && e.ok && e.time.slice(0, 10) === today).length);
+  $("statIn").textContent = num(real.filter((e) => e.kind === "in" && e.ok).length);
+  $("statOut").textContent = num(real.filter((e) => e.kind === "out" && e.ok).length);
+  $("statRej").textContent = num(real.filter((e) => (e.kind === "in" || e.kind === "out") && !e.ok).length);
+}
+
+function renderLog() {
+  const onlyFail = $("onlyFail").checked, hidePanel = $("hidePanel").checked, tab = state.tab;
+  const rows = state.events.filter((e) =>
+    (tab === "all" || e.kind === tab || (tab === "system" && e.kind === "other")) &&
+    (!onlyFail || !e.ok) && (!hidePanel || !isPanel(e)));
+  const label = {in: "Incoming", out: "Outgoing", system: "System", other: "Other"};
+  $("log").innerHTML = rows.length ? rows.slice(0, 1000).map((e) => {
+    const view = e.kind === "in" && e.ok;
+    return `<tr class="${e.ok ? "" : "fail"}${view ? " clickable-row" : ""}"${view ? ` data-id="${e.match}" data-mtime="${esc(e.match_time)}"` : ""}>
+      <td class="mono">${esc(e.time)}</td>
+      <td><span class="badge ${esc(e.kind)}">${label[e.kind] || esc(e.kind)}</span></td>
+      <td>${e.kind === "system" ? "" : e.ok ? '<span class="ok">OK</span>' : `<span class="bad">${esc(e.code)}</span>`}</td>
+      <td class="mono hide-sm">${esc(e.peer)}</td>
+      <td class="hide-sm">${esc(e.who)}</td>
+      <td class="detail">${esc(e.text)}${view ? '<span class="view">View →</span>' : ""}</td>
+    </tr>`;
+  }).join("") : `<tr class="empty-row"><td colspan="6">Nothing here yet</td></tr>`;
+}
+
+async function loadLog() {
+  try {
+    const j = await (await fetch("/api/log")).json();
+    if (j.missing) { useMatchesOnly(); $("siteVersion").textContent = j.version ? `v${j.version}` : ""; return; }
+    state.events = j.events || [];
+    state.panelReaders = j.panel_readers || state.panelReaders;
+    $("siteVersion").textContent = j.version ? `v${j.version}` : "";
+    $("logError").textContent = j.error || "";
+    renderLog(); renderFooter();
+    setStatus(!j.error, `updated ${new Date().toLocaleTimeString("en-GB")}`);
+    const stored = state.events.find((e) => e.kind === "in" && e.ok);
+    const key = stored ? stored.match : 0;
+    if (state.lastStored !== null && key !== state.lastStored) loadMatches();
+    state.lastStored = key;
+  } catch (err) {
+    setStatus(false, "panel unreachable");
+  }
+}
+
+/* ---------- match modal ---------- */
+// Same colours as the demo archive's weapon stats
+const WEAPONS = {
+  weapon_blaster: ["Blaster", "#f2cc3d"], weapon_shotgun: ["Shotgun", "#c9d1d9"],
+  weapon_supershotgun: ["Super Shotgun", "#6e7681"], weapon_machinegun: ["Machinegun", "#79c0ff"],
+  weapon_chaingun: ["Chaingun", "#1f6feb"], ammo_grenades: ["Hand Grenade", "#7ee787"],
+  weapon_grenadelauncher: ["Grenade Launcher", "#238636"], weapon_rocketlauncher: ["Rocket Launcher", "#f85149"],
+  weapon_hyperblaster: ["Hyperblaster", "#ff8c42"], weapon_railgun: ["Railgun", "#a371f7"],
+  weapon_bfg: ["BFG10K", "#ff7eb6"],
+};
+// The game sends Mega Health with no classname (every health item shares one
+// item entry), only the name "MegaHealth", so key it by that.
+const itemKey = (i) => i.classname || (i.name === "MegaHealth" ? "item_health_mega" : i.name);
+const PICKUPS = [
+  ["item_armor_body", "Red Armor", "ra", "#ef4444"], ["item_armor_combat", "Yellow Armor", "ya", "#eab308"],
+  ["item_armor_jacket", "Green Armor", "ga", "#22c55e"], ["item_health_mega", "Mega Health", "mh", "#3b82f6"],
+  ["item_quad", "Quad", "quad", "#8b5cf6"], ["item_invulnerability", "Invulnerability", "quad", "#ef4444"],
+  ["item_power_shield", "Power Shield", "", "#06b6d4"], ["item_power_screen", "Power Screen", "", "#06b6d4"],
+  ["item_silencer", "Silencer", "", "#94a3b8"], ["item_adrenaline", "Adrenaline", "", "#f97316"],
+  ["item_pack", "Ammo Pack", "", "#94a3b8"], ["item_bandolier", "Bandolier", "", "#94a3b8"],
+  ["item_breather", "Rebreather", "", "#94a3b8"], ["item_enviro", "Environment Suit", "", "#94a3b8"],
+  ["item_ancient_head", "Ancient Head", "", "#94a3b8"],
+];
+const pickupInfo = (key, name) => PICKUPS.find(([k]) => k === key) || [key, name || key, "", "#94a3b8"];
+const isWeapon = (i) => (i.classname || "") in WEAPONS;
+
+function bars(entries, colorOf) {
+  if (!entries.length) return '<div class="none">—</div>';
+  const max = Math.max(...entries.map((e) => e[1]), 1);
+  return `<div class="bars">${entries.map(([label, value, key]) => `
+    <div class="bar-row"><span class="label" title="${esc(label)}">${esc(label)}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(value / max * 100).toFixed(1)}%;background:${colorOf(key ?? label)}"></div></div>
+      <span class="count">${esc(num(value))}</span></div>`).join("")}</div>`;
+}
+
+function playerDetail(p) {
+  const chips = [
+    ["Damage dealt", p.damage_dealt], ["Damage received", p.damage_received],
+    ["Team damage", `${num(p.team_damage_dealt)} / ${num(p.team_damage_received)}`],
+    ["Suicides", p.suicides], ["Team kills", p.team_kills], ["Telefrags", p.telefrags],
+  ].map(([l, v]) => `<span class="pd-chip">${esc(l)} <b>${esc(typeof v === "number" ? num(v) : v)}</b></span>`).join("");
+  const items = (p.items || []).filter((i) => !isWeapon(i) && i.pickups > 0).map((i) => {
+    const [, label, cls] = pickupInfo(itemKey(i), i.name);
+    return `<span class="pd-chip ${cls}">${esc(label)} <b>${num(i.pickups)}</b></span>`;
+  }).join("");
+  const weapons = (p.items || []).filter((i) => isWeapon(i) && (i.shots || i.kills || i.deaths || i.damage_dealt || i.pickups));
+  const wtable = weapons.length ? `<table class="wtab"><thead><tr><th>Weapon</th><th>Pickups</th><th>Shots</th><th>Hits</th>
+      <th>Acc</th><th>Kills</th><th>Deaths</th><th>Dmg</th></tr></thead><tbody>${weapons.map((w) => {
+        const [name, color] = WEAPONS[w.classname];
+        return `<tr><td class="wname"><span class="swatch" style="background:${color}"></span>${esc(name)}</td>
+          <td>${num(w.pickups)}</td><td>${num(w.shots)}</td><td>${num(w.hits)}</td>
+          <td class="${w.accuracy >= 40 ? "acc-high" : ""}">${w.accuracy == null ? "—" : w.accuracy.toFixed(1) + "%"}</td>
+          <td>${num(w.kills)}</td><td>${num(w.deaths)}</td><td>${num(w.damage_dealt)}</td></tr>`;
+      }).join("")}</tbody></table>` : '<div class="none">No weapon stats</div>';
+  return `<div class="pd-grid">${chips}</div>${items ? `<div class="pd-grid">${items}</div>` : ""}<div class="pd-scroll">${wtable}</div>
+    ${p.stats_id ? `<div class="meta-line">stats id <span class="mono">${esc(p.stats_id)}</span></div>` : ""}`;
+}
+
+function teamTable(m, side) {
+  const ps = sidePlayers(m, side);
+  const dealt = ps.reduce((s, p) => s + p.damage_dealt, 0), recv = ps.reduce((s, p) => s + p.damage_received, 0);
+  const score = side === "home" ? m.home_score : m.away_score;
+  const won = sideResult(m, side) === "win";
+  const rows = ps.length ? ps.map((p, i) => {
+    const net = p.kills - p.deaths;
+    return `<tr class="player" data-k="${side}-${i}">
+        <td class="name">${esc(p.name)}</td>
+        <td>${num(p.kills)}</td><td>${num(p.deaths)}</td>
+        <td class="${net >= 0 ? "net-pos" : "net-neg"}">${net > 0 ? "+" : ""}${num(net)}</td>
+        <td>${num(p.damage_dealt)}</td><td class="ping">${num(p.ping)} ms</td></tr>
+      <tr class="pdetail" data-k="${side}-${i}" hidden><td colspan="6">${playerDetail(p)}</td></tr>`;
+  }).join("") : '<tr><td colspan="6" class="none">No players</td></tr>';
+  return `<div class="team ${side}">
+    <div class="team-head"><span class="team-name">${esc(teamName(m, side))}${won ? '<span class="winner-badge">WINNER</span>' : ""}</span>
+      <span class="team-score">${esc(num(score))}</span></div>
+    <div class="team-sub">${num(dealt)} damage dealt · ${num(recv)} received</div>
+    <table><thead><tr><th>Player</th><th>Frags</th><th>Deaths</th><th>Net</th><th>Dmg</th><th>Ping</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+
+function renderModal(m) {
+  const players = m.players || [];
+  const homeWon = m.home_score > m.away_score;
+  const teamOf = new Map(players.map((p) => [p.name, p.team]));
+
+  const wk = {};
+  for (const p of players) for (const i of p.items || []) if (isWeapon(i) && i.kills) wk[i.classname] = (wk[i.classname] || 0) + i.kills;
+  const tele = players.reduce((s, p) => s + p.telefrags, 0);
+  const weaponEntries = Object.entries(wk).map(([c, n]) => [WEAPONS[c][0], n, c]).sort((a, b) => b[1] - a[1]);
+  if (tele) weaponEntries.push(["Telefrag", tele, "telefrag"]);
+  const weaponColor = (c) => (WEAPONS[c] || [, "#8b949e"])[1];
+
+  const byKills = [...players].sort((a, b) => b.kills - a.kills);
+  const byDmg = [...players].sort((a, b) => b.damage_dealt - a.damage_dealt);
+  const teamColor = (name) => `var(--${teamOf.get(name) === "home" ? "home" : "away"})`;
+
+  const pk = new Map();
+  for (const p of players) for (const i of p.items || []) if (!isWeapon(i) && i.pickups)
+    pk.set(itemKey(i), [pickupInfo(itemKey(i), i.name)[1], (pk.get(itemKey(i))?.[1] || 0) + i.pickups, itemKey(i)]);
+  const pickupEntries = [...pk.values()].sort((a, b) =>
+    PICKUPS.findIndex(([k]) => k === a[2]) - PICKUPS.findIndex(([k]) => k === b[2]));
+
+  let result;
+  if (m.home_score === m.away_score) {
+    result = `<span class="dim">${esc(teamName(m, "home"))} ${num(m.home_score)} — draw — ${num(m.away_score)} ${esc(teamName(m, "away"))}</span>`;
+  } else {
+    const [w, ws, l, ls] = homeWon ? ["home", m.home_score, "away", m.away_score] : ["away", m.away_score, "home", m.home_score];
+    result = `<span class="w">🏆 ${esc(teamName(m, w))} ${num(ws)}</span><span class="dim"> — match ended — </span>
+              <span class="l">${esc(teamName(m, l))} ${num(ls)}</span>`;
+  }
+  const specs = (m.spectators || []).map((s) => `<span>👁 ${esc(s.name)}</span>`).join("");
+
+  $("modalContent").classList.toggle("home-won", homeWon);
+  $("modalContent").innerHTML = `
+    <div class="panel m-top">
+      <div class="match-header">
+        <span class="mh-map">${esc(m.map || "?")}</span><span class="mh-sep">·</span>
+        <span class="mh-server">${esc(serverOf(m))}</span><span class="mh-sep">·</span>
+        <span class="mh-date">🕐 ${esc(fmtDate(m.time))}</span>
+        ${m.demo ? `<span class="mh-sep">·</span><span class="mh-file" title="Demo file">📄 ${esc(m.demo)}</span>` : ""}
+      </div>
+      <div class="result-line">${result}</div>
+      <div class="spec-list"><span class="spec-title">Spectators (${(m.spectators || []).length})</span>${specs || "—"}</div>
+      <div class="meta-line">Match #${m.id} · received ${esc(fmtDate(m.received))} from <span class="mono">${esc(m.source)}</span></div>
+    </div>
+    <div class="scoreboard">${teamTable(m, "home")}${teamTable(m, "away")}</div>
+    <div class="m-bottom">
+      <div class="panel"><h2>Weapon Kills</h2>${bars(weaponEntries, weaponColor)}</div>
+      <div class="panel"><h2>Player Frags</h2>${bars(byKills.map((p) => [p.name, p.kills]), teamColor)}
+        <h2 class="m-sub">Damage Dealt</h2>${bars(byDmg.map((p) => [p.name, p.damage_dealt]), teamColor)}</div>
+      <div class="panel"><h2>Pickups</h2>${bars(pickupEntries, (k) => pickupInfo(k)[3])}</div>
+    </div>
+    <details class="raw"><summary>Received data (JSON)<button class="btn secondary copy-json" id="copyJson">Copy</button></summary>
+      <pre id="rawJson">${esc(JSON.stringify(m, null, 2))}</pre></details>`;
+}
+
+async function openMatch(id, matchTime) {
+  $("matchModal").classList.add("open");
+  document.body.style.overflow = "hidden";
+  let m = state.byId.get(id);
+  if (!m) {
+    $("modalContent").innerHTML = '<div class="modal-err">Loading...</div>';
+    try { await fetchMatches((matchTime || new Date(Date.now() - 365 * 864e5).toISOString()).slice(0, 10)); } catch (e) {}
+    m = state.byId.get(id);
+  }
+  if (m) renderModal(m);
+  else $("modalContent").innerHTML = '<div class="modal-err">Match not found.</div>';
+}
+function closeMatch() {
+  $("matchModal").classList.remove("open");
+  document.body.style.overflow = "";
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+}
+
+// Copy for the JSON "Copy" button. navigator.clipboard only exists on HTTPS or
+// localhost; the LAN address falls back to execCommand, and if that fails too
+// the text is shown to copy by hand.
+async function copyText(text) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (e) {}
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  ta.remove();
+  return ok;
+}
+async function flash(btn, text, done) {
+  if (!(await copyText(text))) { window.prompt("Copy this:", text); return; }
+  const label = btn.textContent;
+  btn.textContent = done; btn.disabled = true;
+  setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 2000);
+}
+
+/* ---------- events ---------- */
+$("matchRows").addEventListener("click", (e) => {
+  const row = e.target.closest("tr[data-id]");
+  if (row) openMatch(Number(row.dataset.id));
+});
+$("log").addEventListener("click", (e) => {
+  const row = e.target.closest("tr[data-id]");
+  if (row) openMatch(Number(row.dataset.id), row.dataset.mtime);
+});
+$("modalContent").addEventListener("click", (e) => {
+  if (e.target.id === "copyJson") { e.preventDefault(); flash(e.target, $("rawJson").textContent, "Copied"); return; }
+  const row = e.target.closest("tr.player");
+  if (!row) return;
+  const detail = row.parentElement.querySelector(`tr.pdetail[data-k="${row.dataset.k}"]`);
+  detail.hidden = !detail.hidden;
+  row.classList.toggle("open", !detail.hidden);
+});
+$("modalClose").addEventListener("click", closeMatch);
+$("matchModal").addEventListener("click", (e) => { if (e.target.id === "matchModal") closeMatch(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMatch(); });
+
+$("showAllBtn").addEventListener("click", () => { state.mode = "all"; state.page = 1; renderList(); });
+$("searchBtn").addEventListener("click", () => {
+  state.server = $("serverSelect").value;
+  state.player = $("playerInput").value.trim();
+  state.mode = "all"; state.page = 1;
+  renderList();
+});
+$("clearBtn").addEventListener("click", () => {
+  $("serverSelect").value = ""; $("playerInput").value = "";
+  state.server = ""; state.player = ""; state.mode = "recent"; state.page = 1;
+  renderList();
+});
+$("playerInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("searchBtn").click(); });
+$("prevPage").addEventListener("click", () => { if (state.page > 1) { state.page--; renderList(); } });
+$("nextPage").addEventListener("click", () => { state.page++; renderList(); });
+$("since").addEventListener("change", loadMatches);
+
+$("logTabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  state.tab = b.dataset.k;
+  for (const x of $("logTabs").children) x.classList.toggle("on", x === b);
+  renderLog();
+});
+$("onlyFail").addEventListener("change", renderLog);
+$("hidePanel").addEventListener("change", () => { renderLog(); renderFooter(); });
+
+// a link to /#match=<id> opens that match
+function openFromHash() {
+  const h = location.hash.match(/^#match=(\d+)$/);
+  if (h) openMatch(Number(h[1]));
+}
+window.addEventListener("hashchange", openFromHash);
+
+/* ---------- settings ---------- */
+// Without statsrv's log (the panel is not on the statsrv host) only matches are shown.
+let logTimer = null, matchesOnly = false;
+function useMatchesOnly() {
+  if (matchesOnly) return;
+  matchesOnly = true;
+  clearInterval(logTimer);
+  for (const id of ["trafficPanel", "trafficStats", "todayStat"]) $(id).classList.add("hidden");
+  $("subtitle").textContent = "Matches stored by statsrv.";
+  setInterval(loadMatches, 60000);
+  refreshMatchStatus();
+}
+function refreshMatchStatus() {
+  if (!matchesOnly) return;
+  const err = $("matchError").textContent;
+  setStatus(!err, err ? "not connected" : `updated ${new Date().toLocaleTimeString("en-GB")}`);
+}
+
+const settings = { current: null };
+async function loadSettings() {
+  settings.current = await (await fetch("/api/settings")).json();
+  return settings.current;
+}
+function openSettings(msg) {
+  const s = settings.current || {};
+  $("apiUrl").value = s.url || "";
+  $("apiToken").value = "";
+  $("apiToken").placeholder = s.has_token ? "saved: leave empty to keep it" : "your reader token";
+  const edit = !!s.can_edit;
+  for (const id of ["apiUrl", "apiToken", "settingsSave"]) $(id).disabled = !edit;
+  setSettingsMsg(edit ? msg || "" : s.locked
+    ? "Set by STATSRV_URL or STATSRV_TOKEN where the panel runs, so it can't be changed here."
+    : "Settings can only be changed on the computer running the panel.", edit && msg ? "bad" : "");
+  $("settingsModal").classList.add("open");
+  document.body.style.overflow = "hidden";
+  (edit ? (s.url && !s.has_token ? $("apiToken") : $("apiUrl")) : $("settingsClose")).focus();
+}
+function closeSettings() {
+  $("settingsModal").classList.remove("open");
+  document.body.style.overflow = "";
+}
+function setSettingsMsg(text, cls) {
+  $("settingsMsg").textContent = text;
+  $("settingsMsg").className = "settings-msg " + (cls || "");
+}
+$("settingsBtn").addEventListener("click", () => openSettings());
+$("settingsClose").addEventListener("click", closeSettings);
+$("settingsCancel").addEventListener("click", closeSettings);
+$("settingsModal").addEventListener("click", (e) => { if (e.target.id === "settingsModal") closeSettings(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSettings(); });
+$("settingsForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("settingsSave").disabled = true;
+  setSettingsMsg("Connecting…");
+  try {
+    const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: $("apiUrl").value, token: $("apiToken").value }) });
+    const j = await r.json();
+    if (!r.ok) { setSettingsMsg(j.error || `failed (${r.status})`, "bad"); return; }
+    settings.current = j;
+    setSettingsMsg("Connected.", "good");
+    await loadMatches();
+    setTimeout(closeSettings, 600);
+  } catch (err) {
+    setSettingsMsg("The panel did not answer.", "bad");
+  } finally {
+    $("settingsSave").disabled = !(settings.current || {}).can_edit;
+  }
+});
+
+/* ---------- start ---------- */
+const start = new Date(); start.setDate(start.getDate() - 30);
+$("since").value = localDate(start);
+loadLog(); loadMatches().then(openFromHash);
+logTimer = setInterval(loadLog, 5000);
+loadSettings().then((s) => { if (!s.url || !s.has_token) openSettings(); }).catch(() => {});
+</script>
+</body>
+</html>

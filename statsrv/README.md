@@ -280,6 +280,14 @@ If `more` is `true`, there were more matches than the limit allowed. To get
 them, ask again with `since` set to the last match's `time`. `since` includes
 matches at exactly that time, so skip any `id` you already have.
 
+## Web panel
+
+[`panel/`](panel/) is a small web panel for statsrv. It shows the matches
+statsrv stores in a browser, with each match's players and each player's
+weapon and item stats, and, on the statsrv host, the stats game servers send
+and the requests readers make. It needs only Python 3. See
+[panel/README.md](panel/README.md).
+
 ## Database
 
 `schema.sql` defines four tables:

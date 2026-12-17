@@ -1,0 +1,20 @@
+# The panel on the statsrv host, started only on demand by open-remote.sh
+# (no [Install] section, so it can't be enabled at boot). It listens on
+# 127.0.0.1 only: it is reached through the SSH tunnel and nothing else.
+[Unit]
+Description=statsrv web panel (on demand, localhost only)
+After=network-online.target statsrv.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/statsrv-web.env
+Environment=STATSRV_URL=http://127.0.0.1:47910/stats
+# Set here and not with Environment=, which EnvironmentFile would override.
+ExecStart=/usr/bin/env LISTEN=127.0.0.1:47911 /usr/bin/python3 -I /opt/statsrv-web/app.py
+DynamicUser=yes
+BindReadOnlyPaths=/var/log/private/statsrv:/run/statsrv-log
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
