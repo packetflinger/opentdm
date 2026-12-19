@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS players (
     started              INTEGER,  -- 1: in the match from its start
     finished             INTEGER,  -- 1: still on their team at the end
     played_secs          INTEGER,  -- on their team while the match was played
+    left_by              TEXT,     -- how they left their team, see README
+    picked_by            TEXT,     -- stats_id of who picked or invited them
     quad_kills           INTEGER,
     quad_deaths          INTEGER,
     quad_damage_dealt    INTEGER,

@@ -39,6 +39,8 @@ void TDM_Killed(edict_t *attacker, edict_t *victim, int mod);
 int TDM_PercentageSort(void const *a, void const *b);
 void TDM_RemoveStatsLink(edict_t *ent);
 void TDM_SendMatchStats(void);
+void TDM_LeavingMatch(edict_t *ent, const char *how);
+void TDM_JoinedMatch(edict_t *ent, edict_t *picker);
 void TDM_SetupMatchInfoAndTeamPlayers(void);
 void TDM_SetupTeamInfoForPlayer(edict_t *ent, teamplayer_t *info);
 qboolean TDM_StatCheatCheck(edict_t *ent, matchinfo_t *info, unsigned team);

@@ -55,6 +55,8 @@ type Player struct {
 	Started            *bool   `json:"started"`
 	Finished           *bool   `json:"finished"`
 	PlayedSecs         *int    `json:"played_secs"`
+	LeftBy             *string `json:"left_by"`
+	PickedBy           *string `json:"picked_by"`
 	QuadKills          *int    `json:"quad_kills"`
 	QuadDeaths         *int    `json:"quad_deaths"`
 	QuadDamageDealt    *int    `json:"quad_damage_dealt"`
@@ -120,6 +122,8 @@ func migrate(db *sql.DB) error {
 		{"players", "started", "INTEGER"},
 		{"players", "finished", "INTEGER"},
 		{"players", "played_secs", "INTEGER"},
+		{"players", "left_by", "TEXT"},
+		{"players", "picked_by", "TEXT"},
 		{"players", "quad_kills", "INTEGER"},
 		{"players", "quad_deaths", "INTEGER"},
 		{"players", "quad_damage_dealt", "INTEGER"},
@@ -175,14 +179,14 @@ func insertMatch(db *sql.DB, m *Match) (int64, error) {
 		res, err := tx.Exec(`INSERT INTO players (match_id, name, stats_id, team,
 			ping, kills, deaths, suicides, team_kills, telefrags, damage_dealt,
 			damage_received, team_damage_dealt, team_damage_received, started,
-			finished, played_secs, quad_kills, quad_deaths, quad_damage_dealt,
-			quad_damage_received, pent_kills, pent_deaths, pent_damage_dealt,
-			pent_damage_received)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			finished, played_secs, left_by, picked_by, quad_kills, quad_deaths,
+			quad_damage_dealt, quad_damage_received, pent_kills, pent_deaths,
+			pent_damage_dealt, pent_damage_received)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			matchID, p.Name, p.StatsID, p.Team, p.Ping, p.Kills, p.Deaths, p.Suicides,
 			p.TeamKills, p.Telefrags, p.DamageDealt, p.DamageReceived,
 			p.TeamDamageDealt, p.TeamDamageReceived, p.Started, p.Finished,
-			p.PlayedSecs, p.QuadKills, p.QuadDeaths, p.QuadDamageDealt,
+			p.PlayedSecs, p.LeftBy, p.PickedBy, p.QuadKills, p.QuadDeaths, p.QuadDamageDealt,
 			p.QuadDamageReceived, p.PentKills, p.PentDeaths, p.PentDamageDealt,
 			p.PentDamageReceived)
 		if err != nil {
@@ -262,7 +266,7 @@ func matchesSince(db *sql.DB, since string, limit int) ([]*Match, error) {
 		p.ping, p.kills, p.deaths, p.suicides, p.team_kills, p.telefrags,
 		p.damage_dealt, p.damage_received, p.team_damage_dealt,
 		p.team_damage_received, p.started, p.finished, p.played_secs,
-		p.quad_kills, p.quad_deaths, p.quad_damage_dealt, p.quad_damage_received,
+		p.left_by, p.picked_by, p.quad_kills, p.quad_deaths, p.quad_damage_dealt, p.quad_damage_received,
 		p.pent_kills, p.pent_deaths, p.pent_damage_dealt, p.pent_damage_received
 		FROM players p WHERE p.match_id IN `+in+` ORDER BY p.id`, ids...)
 	if err != nil {
@@ -282,7 +286,7 @@ func matchesSince(db *sql.DB, since string, limit int) ([]*Match, error) {
 			&p.Ping, &p.Kills, &p.Deaths, &p.Suicides, &p.TeamKills, &p.Telefrags,
 			&p.DamageDealt, &p.DamageReceived, &p.TeamDamageDealt,
 			&p.TeamDamageReceived, &p.Started, &p.Finished, &p.PlayedSecs,
-			&p.QuadKills, &p.QuadDeaths, &p.QuadDamageDealt, &p.QuadDamageReceived,
+			&p.LeftBy, &p.PickedBy, &p.QuadKills, &p.QuadDeaths, &p.QuadDamageDealt, &p.QuadDamageReceived,
 			&p.PentKills, &p.PentDeaths, &p.PentDamageDealt, &p.PentDamageReceived)
 		if err != nil {
 			return nil, err

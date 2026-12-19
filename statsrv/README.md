@@ -274,6 +274,8 @@ curl 'http://localhost:47910/stats?since=2026-10-01&token=readme'
           "started": true,
           "finished": true,
           "played_secs": 600,
+          "left_by": null,
+          "picked_by": null,
           "quad_kills": 2,
           "...": "...",
           "items": [
@@ -311,7 +313,12 @@ matches at exactly that time, so skip any `id` you already have.
   game servers sent it. `started`: in the match from its start (0: joined
   later, e.g. an invited sub). `finished`: still on their team at the end.
   `played_secs`: time on their team while the match was played, timeouts
-  not counted. `quad_*` and `pent_*`: kills, deaths and damage with the quad
+  not counted. `left_by`: how they last left their team during the match,
+  NULL if they were on it at the end: `disconnect`, `kick` (kicked off the
+  server), `spectate`, `removed` (a captain's or admin's kickplayer) or
+  `switched` (accepted an invite to the other team). Someone who comes back with their joincode has it cleared.
+  `picked_by`: the `stats_id` of the captain or admin who picked or invited
+  them during the match, NULL if nobody did. `quad_*` and `pent_*`: kills, deaths and damage with the quad
   or the pent, as in the game's stats. These are NULL for matches stored
   before game servers sent them, like the four new `matches` columns.
 - `player_items`: each player's weapon and item stats.

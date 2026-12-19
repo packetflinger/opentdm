@@ -1217,6 +1217,45 @@ teamplayer_t* TDM_FindTeamplayerForJoinCode(unsigned code) {
 /**
  *
  */
+/**
+ * A running match's stats entry of ent, NULL if there is none.
+ */
+static teamplayer_t *TDM_MatchTeamplayer(edict_t *ent) {
+    if (tdm_match_status < MM_PLAYING || tdm_match_status == MM_SCOREBOARD
+            || !ent->client || !ent->client->pers.team) {
+        return NULL;
+    }
+    return ent->client->resp.teamplayerinfo;
+}
+
+/**
+ * ent is about to leave their team during the match, how for the stats. The
+ * first reason given wins: a kick is a kick, not the disconnect it causes.
+ */
+void TDM_LeavingMatch(edict_t *ent, const char *how) {
+    teamplayer_t *t = TDM_MatchTeamplayer(ent);
+
+    if (t && !t->left_by) {
+        t->left_by = how;
+    }
+}
+
+/**
+ * ent just got on a team during the match, picked or invited by picker
+ * (NULL: on their own, a joincode).
+ */
+void TDM_JoinedMatch(edict_t *ent, edict_t *picker) {
+    teamplayer_t *t = TDM_MatchTeamplayer(ent);
+
+    if (!t) {
+        return;
+    }
+    t->left_by = NULL;
+    if (picker && picker->inuse) {
+        TDM_GetStatsId(picker, t->picked_by, sizeof(t->picked_by));
+    }
+}
+
 void TDM_SetupTeamInfoForPlayer(edict_t *ent, teamplayer_t *info) {
     const char *code;
 
@@ -1645,6 +1684,13 @@ static void JSON_AppendPlayerStats(jsonbuf_t *b, matchinfo_t *m_info,
                     && p->client->client->pers.team == p->team)
                     ? "true" : "false",
             FRAMES_TO_SECS(p->played_frames));
+
+    // left_by: how they left their team, null if they didn't; picked_by:
+    // stats_id of who picked or invited them during the match
+    JSON_Append(b, ",\"left_by\":");
+    JSON_AppendString(b, p->left_by);
+    JSON_Append(b, ",\"picked_by\":");
+    JSON_AppendString(b, p->picked_by);
 
     JSON_Append(b, ",\"quad_kills\":%u,\"quad_deaths\":%u"
             ",\"quad_damage_dealt\":%u,\"quad_damage_received\":%u"

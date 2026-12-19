@@ -1128,6 +1128,14 @@ struct teamplayer_s {
     // frames on their team while the match was played (not in a timeout)
     unsigned       played_frames;
 
+    // how they last left their team during the match, NULL while on it:
+    // disconnect, kick, spectate, removed or switched
+    const char     *left_by;
+
+    // stats_id of the captain or admin who picked or invited them during
+    // the match, empty if they didn't need one
+    char           picked_by[MAX_INFO_VALUE];
+
     // individual weapons
     unsigned       shots_fired[TDMG_MAX];
     unsigned       shots_hit[TDMG_MAX];

@@ -133,6 +133,7 @@ void TDM_ApplyVote(void) {
     }
 
     if (vote.flags & VOTE_KICK) {
+        TDM_LeavingMatch(vote.victim, "kick");
         gi.AddCommandString(
                 va("kick %d\n", (int) (vote.victim - g_edicts - 1)));
     }
