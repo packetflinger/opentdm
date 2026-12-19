@@ -1165,6 +1165,8 @@ struct matchinfo_s {
     int             game_mode;
     int             timelimit;
     int             winning_team;
+    // how the match ended, for the stats: completed, forfeit, canceled, aborted
+    const char      *status;
     int             scores[MAX_TEAMS];
     char            mapname[MAX_QPATH];
     char            scoreboard_string[1400];

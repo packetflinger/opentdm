@@ -448,7 +448,7 @@ void TDM_Break_f(edict_t *ent) {
     }
     gi.bprintf(PRINT_HIGH, "%s has ended the match.\n",
             ent->client->pers.netname);
-    TDM_EndMatch();
+    TDM_AbortMatch();
 }
 
 /**

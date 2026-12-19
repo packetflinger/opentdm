@@ -1536,6 +1536,23 @@ static void JSON_AppendString(jsonbuf_t *b, const char *s) {
 }
 
 /**
+ * The "winner" of the stats: home, away, tie, or none for a canceled match.
+ * winning_team can't tell those two apart, both are TEAM_SPEC.
+ */
+static const char *TDM_WinnerName(const matchinfo_t *m_info) {
+    if (m_info->status && !strcmp(m_info->status, "canceled")) {
+        return "none";
+    }
+    if (m_info->winning_team == TEAM_A) {
+        return "home";
+    }
+    if (m_info->winning_team == TEAM_B) {
+        return "away";
+    }
+    return "tie";
+}
+
+/**
  * Append one entry of a player's "items" array. Non-weapons pass tdmg 0 and
  * report zero kills/deaths/damage and no accuracy.
  */
@@ -1687,6 +1704,12 @@ static char* TDM_BuildMatchStatsJSON(size_t *len) {
     JSON_Append(&b, ",\"home_score\":%d,\"away_team\":", teaminfo[TEAM_A].score);
     JSON_AppendString(&b, teaminfo[TEAM_B].name);
     JSON_Append(&b, ",\"away_score\":%d", teaminfo[TEAM_B].score);
+
+    // how it ended and who the game announced as the winner. An aborted match
+    // still announces one, its status tells it wasn't played out.
+    JSON_Append(&b, ",\"status\":");
+    JSON_AppendString(&b, current_matchinfo.status);
+    JSON_Append(&b, ",\"winner\":\"%s\"", TDM_WinnerName(&current_matchinfo));
 
     // includes players who disconnected before the end
     JSON_Append(&b, ",\"players\":[");

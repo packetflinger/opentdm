@@ -287,7 +287,7 @@ void TDM_ApplyVote(void) {
 
     if (vote.flags & VOTE_ABORT) {
         abort: gi.bprintf(PRINT_CHAT, "Match aborted.\n");
-        TDM_EndMatch();
+        TDM_AbortMatch();
     }
 
     if (vote.flags & VOTE_BUGS) {

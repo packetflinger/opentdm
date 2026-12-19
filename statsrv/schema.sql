@@ -12,7 +12,9 @@ CREATE TABLE IF NOT EXISTS matches (
     home_team     TEXT,
     home_score    INTEGER NOT NULL,
     away_team     TEXT,
-    away_score    INTEGER NOT NULL
+    away_score    INTEGER NOT NULL,
+    status        TEXT,  -- completed, forfeit, canceled or aborted; NULL if not sent
+    winner        TEXT   -- home, away, tie or none; NULL if not sent
 );
 
 CREATE INDEX IF NOT EXISTS matches_time ON matches (time, id);

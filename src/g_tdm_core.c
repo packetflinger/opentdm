@@ -1220,13 +1220,14 @@ void TDM_BeginIntermission(void) {
 }
 
 /**
- * A match has ended through some means.
- * Overtime / SD is handled in CheckTimes.
+ * The running match is over. aborted: ended by a vote or an admin, not played
+ * out. Only the stats tell it apart, the result is announced the same way.
  */
-void TDM_EndMatch(void) {
+static void TDM_FinishMatch(qboolean aborted) {
     qboolean forfeit;
     int winner, loser;
     edict_t *ent;
+    const char *status;
 
     //cancel any mid-game vote (restart, etc)
     TDM_RemoveVote();
@@ -1248,19 +1249,23 @@ void TDM_EndMatch(void) {
     winner = 0;
     loser = 0;
     forfeit = false;
+    status = "completed";
 
     if (teaminfo[TEAM_A].players == 0 && teaminfo[TEAM_B].players == 0) {
         winner = TEAM_SPEC;
         loser = TEAM_SPEC;
+        status = "canceled";
         gi.bprintf(PRINT_HIGH, "Match canceled, no players remaining.\n");
     } else if (teaminfo[TEAM_A].players == 0) {
         winner = TEAM_B;
         loser = TEAM_A;
         forfeit = true;
+        status = "forfeit";
     } else if (teaminfo[TEAM_B].players == 0) {
         winner = TEAM_A;
         loser = TEAM_B;
         forfeit = true;
+        status = "forfeit";
     } else if (teaminfo[TEAM_A].score > teaminfo[TEAM_B].score) {
         winner = TEAM_A;
         loser = TEAM_B;
@@ -1286,12 +1291,28 @@ void TDM_EndMatch(void) {
     }
 
     current_matchinfo.winning_team = winner;
+    current_matchinfo.status = aborted ? "aborted" : status;
 
     level.timeout_end_framenum = 0;
     level.match_resume_framenum = 0;
     level.match_end_framenum = 0;
 
     TDM_BeginIntermission();
+}
+
+/**
+ * A match has ended through some means.
+ * Overtime / SD is handled in CheckTimes.
+ */
+void TDM_EndMatch(void) {
+    TDM_FinishMatch(false);
+}
+
+/**
+ * A vote or an admin ended the match before it was played out.
+ */
+void TDM_AbortMatch(void) {
+    TDM_FinishMatch(true);
 }
 
 /**

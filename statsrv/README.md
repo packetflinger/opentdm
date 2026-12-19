@@ -257,6 +257,8 @@ curl 'http://localhost:47910/stats?since=2026-10-01&token=readme'
       "home_score": 10,
       "away_team": "B",
       "away_score": 5,
+      "status": "completed",
+      "winner": "home",
       "players": [
         {
           "name": "player",
@@ -284,7 +286,12 @@ matches at exactly that time, so skip any `id` you already have.
 
 `schema.sql` defines four tables:
 
-- `matches`: one row per match.
+- `matches`: one row per match. `status` says how it ended: `completed`,
+  `forfeit` (a team left), `canceled` (both teams left) or `aborted` (a vote
+  or an admin ended it). `winner` is the team the game announced: `home`,
+  `away`, `tie`, or `none` for a canceled match. An aborted match still has
+  the team that was ahead as its winner. Both are NULL for matches stored
+  before game servers sent them.
 - `players`: each player in a match. `ping` is 0 for matches stored before
   game servers sent it.
 - `player_items`: each player's weapon and item stats.

@@ -28,6 +28,8 @@ type Match struct {
 	HomeScore    int         `json:"home_score"`
 	AwayTeam     *string     `json:"away_team"`
 	AwayScore    int         `json:"away_score"`
+	Status       *string     `json:"status"`
+	Winner       *string     `json:"winner"`
 	Players      []Player    `json:"players"`
 	Spectators   []Spectator `json:"spectators"`
 }
@@ -91,15 +93,28 @@ func openDB(path string) (*sql.DB, error) {
 // migrate adds columns that schema.sql's CREATE TABLE IF NOT EXISTS can't add
 // to a database made by an older statsrv.
 func migrate(db *sql.DB) error {
-	var n int
-	err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('players')
-		WHERE name = 'ping'`).Scan(&n)
-	if err != nil || n > 0 {
-		return err
+	// columns added after the first release, existing rows get their default
+	added := []struct{ table, column, def string }{
+		{"players", "ping", "INTEGER NOT NULL DEFAULT 0"},
+		{"matches", "status", "TEXT"}, // NULL: sent before status was
+		{"matches", "winner", "TEXT"},
 	}
-	// existing rows get the default, 0
-	_, err = db.Exec(`ALTER TABLE players ADD COLUMN ping INTEGER NOT NULL DEFAULT 0`)
-	return err
+	for _, a := range added {
+		var n int
+		err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?)
+			WHERE name = ?`, a.table, a.column).Scan(&n)
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			continue
+		}
+		_, err = db.Exec(`ALTER TABLE ` + a.table + ` ADD COLUMN ` + a.column + ` ` + a.def)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // insertMatch stores m and its players, items and spectators, returning the
@@ -112,10 +127,11 @@ func insertMatch(db *sql.DB, m *Match) (int64, error) {
 	defer tx.Rollback()
 
 	res, err := tx.Exec(`INSERT INTO matches (time, received, source, map, demo,
-		demo_hostname, home_team, home_score, away_team, away_score)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		demo_hostname, home_team, home_score, away_team, away_score, status,
+		winner)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.Time, m.Received, m.Source, m.Map, m.Demo, m.DemoHostname,
-		m.HomeTeam, m.HomeScore, m.AwayTeam, m.AwayScore)
+		m.HomeTeam, m.HomeScore, m.AwayTeam, m.AwayScore, m.Status, m.Winner)
 	if err != nil {
 		return 0, err
 	}
@@ -169,7 +185,8 @@ func insertMatch(db *sql.DB, m *Match) (int64, error) {
 // (normalized UTC time), oldest first.
 func matchesSince(db *sql.DB, since string, limit int) ([]*Match, error) {
 	rows, err := db.Query(`SELECT id, time, received, source, map, demo,
-		demo_hostname, home_team, home_score, away_team, away_score
+		demo_hostname, home_team, home_score, away_team, away_score, status,
+		winner
 		FROM matches WHERE time >= ? ORDER BY time, id LIMIT ?`, since, limit)
 	if err != nil {
 		return nil, err
@@ -182,7 +199,7 @@ func matchesSince(db *sql.DB, since string, limit int) ([]*Match, error) {
 		m := &Match{Players: []Player{}, Spectators: []Spectator{}}
 		err := rows.Scan(&m.ID, &m.Time, &m.Received, &m.Source, &m.Map,
 			&m.Demo, &m.DemoHostname, &m.HomeTeam, &m.HomeScore, &m.AwayTeam,
-			&m.AwayScore)
+			&m.AwayScore, &m.Status, &m.Winner)
 		if err != nil {
 			return nil, err
 		}

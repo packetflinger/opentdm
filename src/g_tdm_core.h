@@ -22,6 +22,7 @@ void TDM_BeginMatch(void);
 qboolean TDM_Checkmap(edict_t *ent, const char *mapname);
 qboolean TDM_CheckMapExists(const char *mapname);
 void TDM_CheckMatchStart(void);
+void TDM_AbortMatch(void);
 void TDM_CheckTimes(void);
 edict_t* TDM_ClosestTeammate(edict_t *ent);
 void TDM_CreateMaplist(void);
