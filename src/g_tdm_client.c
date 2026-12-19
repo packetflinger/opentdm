@@ -46,6 +46,7 @@ void TDM_AddPlayerToMatchinfo(edict_t *ent) {
     //setup this client
     TDM_SetupTeamInfoForPlayer(ent,
             new_teamplayers + current_matchinfo.num_teamplayers);
+    new_teamplayers[current_matchinfo.num_teamplayers].started = false;
 
     //fix up pointers on existing clients and other things that reference teamplayers. NASTY!
     for (i = 0; i < current_matchinfo.num_teamplayers; i++) {

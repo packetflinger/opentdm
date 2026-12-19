@@ -1232,6 +1232,7 @@ void TDM_SetupTeamInfoForPlayer(edict_t *ent, teamplayer_t *info) {
     info->ping = ent->client->ping;
     info->team = ent->client->pers.team;
     info->matchinfo = &current_matchinfo;
+    info->started = true;   // TDM_AddPlayerToMatchinfo clears it for late joiners
 
     //user has a preferred joincode they want to always use
     code = Info_ValueForKey(ent->client->pers.userinfo, "joincode");
@@ -1334,6 +1335,9 @@ void TDM_SetupMatchInfoAndTeamPlayers(void) {
     } else {
         current_matchinfo.max_players_per_team = teaminfo[TEAM_B].players;
     }
+
+    current_matchinfo.lineup[TEAM_A] = teaminfo[TEAM_A].players;
+    current_matchinfo.lineup[TEAM_B] = teaminfo[TEAM_B].players;
 }
 
 /**
@@ -1633,6 +1637,22 @@ static void JSON_AppendPlayerStats(jsonbuf_t *b, matchinfo_t *m_info,
             p->enemy_kills, p->deaths, p->suicides, p->team_kills,
             p->telefrags, dealt, recvd, p->team_dealt, p->team_recvd);
 
+    // started: in the match from its start; finished: still on their team
+    // at the end; played_secs: on their team while the match was played
+    JSON_Append(b, ",\"started\":%s,\"finished\":%s,\"played_secs\":%d",
+            p->started ? "true" : "false",
+            (p->client && p->client->inuse
+                    && p->client->client->pers.team == p->team)
+                    ? "true" : "false",
+            FRAMES_TO_SECS(p->played_frames));
+
+    JSON_Append(b, ",\"quad_kills\":%u,\"quad_deaths\":%u"
+            ",\"quad_damage_dealt\":%u,\"quad_damage_received\":%u"
+            ",\"pent_kills\":%u,\"pent_deaths\":%u"
+            ",\"pent_damage_dealt\":%u,\"pent_damage_received\":%u",
+            p->quad_kills, p->quad_deaths, p->quad_dealt, p->quad_recvd,
+            p->pent_kills, p->pent_deaths, p->pent_dealt, p->pent_recvd);
+
     // every weapon, then any non-weapon item that was picked up this match
     JSON_Append(b, ",\"items\":[");
     first = true;
@@ -1712,6 +1732,13 @@ static char* TDM_BuildMatchStatsJSON(size_t *len) {
     JSON_Append(&b, ",\"status\":");
     JSON_AppendString(&b, current_matchinfo.status);
     JSON_Append(&b, ",\"winner\":\"%s\"", TDM_WinnerName(&current_matchinfo));
+
+    // g_gamemode (0 TDM, 1 ITDM, 2 1v1), timelimit in minutes, players per
+    // team when the match started
+    JSON_Append(&b, ",\"mode\":%d,\"timelimit\":%d"
+            ",\"home_lineup\":%d,\"away_lineup\":%d",
+            current_matchinfo.game_mode, current_matchinfo.timelimit,
+            current_matchinfo.lineup[TEAM_A], current_matchinfo.lineup[TEAM_B]);
 
     // includes players who disconnected before the end
     JSON_Append(&b, ",\"players\":[");

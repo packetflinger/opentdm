@@ -260,6 +260,10 @@ curl 'http://localhost:47910/stats?since=2026-10-01&token=readme'
       "away_score": 5,
       "status": "completed",
       "winner": "home",
+      "mode": 0,
+      "timelimit": 10,
+      "home_lineup": 2,
+      "away_lineup": 2,
       "players": [
         {
           "name": "player",
@@ -267,6 +271,10 @@ curl 'http://localhost:47910/stats?since=2026-10-01&token=readme'
           "team": "home",
           "ping": 45,
           "kills": 10,
+          "started": true,
+          "finished": true,
+          "played_secs": 600,
+          "quad_kills": 2,
           "...": "...",
           "items": [
             {"name": "Railgun", "classname": "weapon_railgun", "accuracy": 55.5, "...": "..."}
@@ -295,9 +303,17 @@ matches at exactly that time, so skip any `id` you already have.
   `none` when it announced none (a canceled match, or one stopped by a
   restart, a map, mode or settings change, or a shutdown). A match aborted
   by a vote or an admin still has the team that was ahead as its winner.
-  Both are NULL for matches stored before game servers sent them.
+  Both are NULL for matches stored before game servers sent them. `mode` is
+  `g_gamemode` (0 TDM, 1 ITDM, 2 1v1), `timelimit` is in minutes,
+  `home_lineup` and `away_lineup` are the players per team when the match
+  started.
 - `players`: each player in a match. `ping` is 0 for matches stored before
-  game servers sent it.
+  game servers sent it. `started`: in the match from its start (0: joined
+  later, e.g. an invited sub). `finished`: still on their team at the end.
+  `played_secs`: time on their team while the match was played, timeouts
+  not counted. `quad_*` and `pent_*`: kills, deaths and damage with the quad
+  or the pent, as in the game's stats. These are NULL for matches stored
+  before game servers sent them, like the four new `matches` columns.
 - `player_items`: each player's weapon and item stats.
 - `spectators`: who was watching.
 

@@ -1122,6 +1122,12 @@ struct teamplayer_s {
     unsigned       deaths;
     unsigned       telefrags;
 
+    // in the match from the start (false: joined later, e.g. an invited sub)
+    qboolean       started;
+
+    // frames on their team while the match was played (not in a timeout)
+    unsigned       played_frames;
+
     // individual weapons
     unsigned       shots_fired[TDMG_MAX];
     unsigned       shots_hit[TDMG_MAX];
@@ -1180,6 +1186,7 @@ struct matchinfo_s {
     int             num_teamplayers;
     qboolean        is1v1;
     int             max_players_per_team;
+    int             lineup[MAX_TEAMS];  // players per team at match start
 };
 
 extern matchinfo_t	current_matchinfo;

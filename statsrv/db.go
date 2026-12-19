@@ -30,6 +30,10 @@ type Match struct {
 	AwayScore    int         `json:"away_score"`
 	Status       *string     `json:"status"`
 	Winner       *string     `json:"winner"`
+	Mode         *int        `json:"mode"`
+	Timelimit    *int        `json:"timelimit"`
+	HomeLineup   *int        `json:"home_lineup"`
+	AwayLineup   *int        `json:"away_lineup"`
 	Players      []Player    `json:"players"`
 	Spectators   []Spectator `json:"spectators"`
 }
@@ -48,6 +52,17 @@ type Player struct {
 	DamageReceived     int     `json:"damage_received"`
 	TeamDamageDealt    int     `json:"team_damage_dealt"`
 	TeamDamageReceived int     `json:"team_damage_received"`
+	Started            *bool   `json:"started"`
+	Finished           *bool   `json:"finished"`
+	PlayedSecs         *int    `json:"played_secs"`
+	QuadKills          *int    `json:"quad_kills"`
+	QuadDeaths         *int    `json:"quad_deaths"`
+	QuadDamageDealt    *int    `json:"quad_damage_dealt"`
+	QuadDamageReceived *int    `json:"quad_damage_received"`
+	PentKills          *int    `json:"pent_kills"`
+	PentDeaths         *int    `json:"pent_deaths"`
+	PentDamageDealt    *int    `json:"pent_damage_dealt"`
+	PentDamageReceived *int    `json:"pent_damage_received"`
 	Items              []Item  `json:"items"`
 }
 
@@ -98,6 +113,21 @@ func migrate(db *sql.DB) error {
 		{"players", "ping", "INTEGER NOT NULL DEFAULT 0"},
 		{"matches", "status", "TEXT"}, // NULL: sent before status was
 		{"matches", "winner", "TEXT"},
+		{"matches", "mode", "INTEGER"},
+		{"matches", "timelimit", "INTEGER"},
+		{"matches", "home_lineup", "INTEGER"},
+		{"matches", "away_lineup", "INTEGER"},
+		{"players", "started", "INTEGER"},
+		{"players", "finished", "INTEGER"},
+		{"players", "played_secs", "INTEGER"},
+		{"players", "quad_kills", "INTEGER"},
+		{"players", "quad_deaths", "INTEGER"},
+		{"players", "quad_damage_dealt", "INTEGER"},
+		{"players", "quad_damage_received", "INTEGER"},
+		{"players", "pent_kills", "INTEGER"},
+		{"players", "pent_deaths", "INTEGER"},
+		{"players", "pent_damage_dealt", "INTEGER"},
+		{"players", "pent_damage_received", "INTEGER"},
 	}
 	for _, a := range added {
 		var n int
@@ -128,10 +158,11 @@ func insertMatch(db *sql.DB, m *Match) (int64, error) {
 
 	res, err := tx.Exec(`INSERT INTO matches (time, received, source, map, demo,
 		demo_hostname, home_team, home_score, away_team, away_score, status,
-		winner)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		winner, mode, timelimit, home_lineup, away_lineup)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.Time, m.Received, m.Source, m.Map, m.Demo, m.DemoHostname,
-		m.HomeTeam, m.HomeScore, m.AwayTeam, m.AwayScore, m.Status, m.Winner)
+		m.HomeTeam, m.HomeScore, m.AwayTeam, m.AwayScore, m.Status, m.Winner,
+		m.Mode, m.Timelimit, m.HomeLineup, m.AwayLineup)
 	if err != nil {
 		return 0, err
 	}
@@ -143,11 +174,17 @@ func insertMatch(db *sql.DB, m *Match) (int64, error) {
 	for _, p := range m.Players {
 		res, err := tx.Exec(`INSERT INTO players (match_id, name, stats_id, team,
 			ping, kills, deaths, suicides, team_kills, telefrags, damage_dealt,
-			damage_received, team_damage_dealt, team_damage_received)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			damage_received, team_damage_dealt, team_damage_received, started,
+			finished, played_secs, quad_kills, quad_deaths, quad_damage_dealt,
+			quad_damage_received, pent_kills, pent_deaths, pent_damage_dealt,
+			pent_damage_received)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			matchID, p.Name, p.StatsID, p.Team, p.Ping, p.Kills, p.Deaths, p.Suicides,
 			p.TeamKills, p.Telefrags, p.DamageDealt, p.DamageReceived,
-			p.TeamDamageDealt, p.TeamDamageReceived)
+			p.TeamDamageDealt, p.TeamDamageReceived, p.Started, p.Finished,
+			p.PlayedSecs, p.QuadKills, p.QuadDeaths, p.QuadDamageDealt,
+			p.QuadDamageReceived, p.PentKills, p.PentDeaths, p.PentDamageDealt,
+			p.PentDamageReceived)
 		if err != nil {
 			return 0, err
 		}
@@ -186,7 +223,7 @@ func insertMatch(db *sql.DB, m *Match) (int64, error) {
 func matchesSince(db *sql.DB, since string, limit int) ([]*Match, error) {
 	rows, err := db.Query(`SELECT id, time, received, source, map, demo,
 		demo_hostname, home_team, home_score, away_team, away_score, status,
-		winner
+		winner, mode, timelimit, home_lineup, away_lineup
 		FROM matches WHERE time >= ? ORDER BY time, id LIMIT ?`, since, limit)
 	if err != nil {
 		return nil, err
@@ -199,7 +236,8 @@ func matchesSince(db *sql.DB, since string, limit int) ([]*Match, error) {
 		m := &Match{Players: []Player{}, Spectators: []Spectator{}}
 		err := rows.Scan(&m.ID, &m.Time, &m.Received, &m.Source, &m.Map,
 			&m.Demo, &m.DemoHostname, &m.HomeTeam, &m.HomeScore, &m.AwayTeam,
-			&m.AwayScore, &m.Status, &m.Winner)
+			&m.AwayScore, &m.Status, &m.Winner, &m.Mode, &m.Timelimit,
+			&m.HomeLineup, &m.AwayLineup)
 		if err != nil {
 			return nil, err
 		}
@@ -223,7 +261,9 @@ func matchesSince(db *sql.DB, since string, limit int) ([]*Match, error) {
 	rows, err = db.Query(`SELECT p.id, p.match_id, p.name, p.stats_id, p.team,
 		p.ping, p.kills, p.deaths, p.suicides, p.team_kills, p.telefrags,
 		p.damage_dealt, p.damage_received, p.team_damage_dealt,
-		p.team_damage_received
+		p.team_damage_received, p.started, p.finished, p.played_secs,
+		p.quad_kills, p.quad_deaths, p.quad_damage_dealt, p.quad_damage_received,
+		p.pent_kills, p.pent_deaths, p.pent_damage_dealt, p.pent_damage_received
 		FROM players p WHERE p.match_id IN `+in+` ORDER BY p.id`, ids...)
 	if err != nil {
 		return nil, err
@@ -241,7 +281,9 @@ func matchesSince(db *sql.DB, since string, limit int) ([]*Match, error) {
 		err := rows.Scan(&playerID, &matchID, &p.Name, &p.StatsID, &p.Team,
 			&p.Ping, &p.Kills, &p.Deaths, &p.Suicides, &p.TeamKills, &p.Telefrags,
 			&p.DamageDealt, &p.DamageReceived, &p.TeamDamageDealt,
-			&p.TeamDamageReceived)
+			&p.TeamDamageReceived, &p.Started, &p.Finished, &p.PlayedSecs,
+			&p.QuadKills, &p.QuadDeaths, &p.QuadDamageDealt, &p.QuadDamageReceived,
+			&p.PentKills, &p.PentDeaths, &p.PentDamageDealt, &p.PentDamageReceived)
 		if err != nil {
 			return nil, err
 		}

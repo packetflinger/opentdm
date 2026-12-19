@@ -1469,6 +1469,22 @@ void TDM_CheckTimes(void) {
     edict_t *ent;
     int vote_yes, vote_no;
 
+    // count how long each player has been on their team during play
+    if ((tdm_match_status == MM_PLAYING || tdm_match_status == MM_OVERTIME
+            || tdm_match_status == MM_SUDDEN_DEATH)
+            && current_matchinfo.teamplayers) {
+        int i;
+        teamplayer_t *tp;
+
+        for (i = 0; i < current_matchinfo.num_teamplayers; i++) {
+            tp = &current_matchinfo.teamplayers[i];
+            if (tp->client && tp->client->inuse
+                    && tp->client->client->pers.team == tp->team) {
+                tp->played_frames++;
+            }
+        }
+    }
+
     if (tdm_match_status < MM_PLAYING && level.match_start_framenum) {
         int remaining;
 
