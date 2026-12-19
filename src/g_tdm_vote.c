@@ -237,6 +237,9 @@ void TDM_ApplyVote(void) {
 
         gi.bprintf(PRINT_CHAT, "Restarting the match...\n");
 
+        //send the stats of the match being thrown away
+        TDM_ReportUnfinished("restarted");
+
         //ugly, but we need to free dynamic memory since the match start allocs a new array
         gi.TagFree(current_matchinfo.teamplayers);
         current_matchinfo.teamplayers = NULL;

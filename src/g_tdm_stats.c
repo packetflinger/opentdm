@@ -1536,11 +1536,13 @@ static void JSON_AppendString(jsonbuf_t *b, const char *s) {
 }
 
 /**
- * The "winner" of the stats: home, away, tie, or none for a canceled match.
- * winning_team can't tell those two apart, both are TEAM_SPEC.
+ * The "winner" of the stats: home, away, tie, or none for a canceled match
+ * or one that stopped without an end. A canceled match has TEAM_SPEC like a
+ * tie, its status tells them apart.
  */
 static const char *TDM_WinnerName(const matchinfo_t *m_info) {
-    if (m_info->status && !strcmp(m_info->status, "canceled")) {
+    if (m_info->winning_team < 0
+            || (m_info->status && !strcmp(m_info->status, "canceled"))) {
         return "none";
     }
     if (m_info->winning_team == TEAM_A) {

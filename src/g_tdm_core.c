@@ -1301,6 +1301,31 @@ static void TDM_FinishMatch(qboolean aborted) {
 }
 
 /**
+ * A match is running: playing, a timeout, overtime or sudden death.
+ */
+static qboolean TDM_MatchInProgress(void) {
+    return tdm_match_status >= MM_PLAYING && tdm_match_status < MM_SCOREBOARD;
+}
+
+/**
+ * The running match stops without an end (restart, map or mode change, the
+ * server shutting down): send its stats so far with this status. Nothing is
+ * announced, so it has no winner. Does nothing if no match is running.
+ */
+void TDM_ReportUnfinished(const char *status) {
+    if (!TDM_MatchInProgress()) {
+        return;
+    }
+
+    current_matchinfo.winning_team = -1;
+    current_matchinfo.status = status;
+    TDM_SendMatchStats();
+
+    // it's over, don't send it again
+    tdm_match_status = MM_SCOREBOARD;
+}
+
+/**
  * A match has ended through some means.
  * Overtime / SD is handled in CheckTimes.
  */
@@ -2494,6 +2519,9 @@ void TDM_DeleteMVD(char *name) {
  */
 void TDM_ResetGameState(void) {
     edict_t *ent;
+
+    // a mode or config change while a match is running
+    TDM_ReportUnfinished("aborted");
 
     level.tdm_pseudo_1v1mode = false;
     level.match_start_framenum = 0;

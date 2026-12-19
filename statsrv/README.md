@@ -199,7 +199,8 @@ Both endpoints are at `/stats`.
 ### POST /stats
 
 Stores one match. The game server sends this automatically when the match
-ends. statsrv records when it received the match (`received`) and the address
+ends, also when it stops early (restart, map change, shutdown) with the
+stats so far. statsrv records when it received the match (`received`) and the address
 it came from (`source`).
 
 ```sh
@@ -287,11 +288,14 @@ matches at exactly that time, so skip any `id` you already have.
 `schema.sql` defines four tables:
 
 - `matches`: one row per match. `status` says how it ended: `completed`,
-  `forfeit` (a team left), `canceled` (both teams left) or `aborted` (a vote
-  or an admin ended it). `winner` is the team the game announced: `home`,
-  `away`, `tie`, or `none` for a canceled match. An aborted match still has
-  the team that was ahead as its winner. Both are NULL for matches stored
-  before game servers sent them.
+  `forfeit` (a team left), `canceled` (both teams left), `aborted` (a vote
+  or an admin ended it, or the map, mode or settings changed during it),
+  `restarted` (a vote restarted it) or `shutdown` (the server quit during
+  it). `winner` is the team the game announced: `home`, `away`, `tie`, or
+  `none` when it announced none (a canceled match, or one stopped by a
+  restart, a map, mode or settings change, or a shutdown). A match aborted
+  by a vote or an admin still has the team that was ahead as its winner.
+  Both are NULL for matches stored before game servers sent them.
 - `players`: each player in a match. `ping` is 0 for matches stored before
   game servers sent it.
 - `player_items`: each player's weapon and item stats.

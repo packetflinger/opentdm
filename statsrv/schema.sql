@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS matches (
     home_score    INTEGER NOT NULL,
     away_team     TEXT,
     away_score    INTEGER NOT NULL,
-    status        TEXT,  -- completed, forfeit, canceled or aborted; NULL if not sent
+    status        TEXT,  -- completed, forfeit, canceled, aborted, restarted or
+                         -- shutdown; NULL if not sent
     winner        TEXT   -- home, away, tie or none; NULL if not sent
 );
 

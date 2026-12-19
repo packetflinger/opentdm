@@ -364,6 +364,7 @@ void TDM_Changemap_f(edict_t *ent) {
     // checkmap checks length
     strcpy(level.nextmap, mapname);
     gi.bprintf(PRINT_HIGH, "New map: %s\n", mapname);
+    TDM_ReportUnfinished("aborted");
     EndDMLevel();
 }
 

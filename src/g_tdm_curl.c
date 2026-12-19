@@ -684,12 +684,33 @@ void HTTP_RunDownloads(void) {
         gi.dprintf("HTTP_RunDownloads: curl_multi_perform error.\n");
     }
 }
+
+/**
+ * Run the requests in flight until they're done, at most secs seconds. For
+ * a POST sent right before the game shuts down, when no more frames come to
+ * finish it.
+ */
+void HTTP_WaitForRequests(int secs) {
+    time_t end;
+
+    end = time(NULL) + secs;
+    while (handleCount && time(NULL) < end) {
+        curl_multi_wait(multi, NULL, 0, 100, NULL);
+        HTTP_RunDownloads();
+    }
+}
 #else
 
 /**
  *
  */
 void HTTP_RunDownloads(void) {
+}
+
+/**
+ *
+ */
+void HTTP_WaitForRequests(int secs) {
 }
 
 /**

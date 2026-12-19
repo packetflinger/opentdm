@@ -581,6 +581,10 @@ void SpawnEntities(const char *mapname, const char *entities,
         const char *spawnpoint) {
     int i;
 
+    // the map changed under a running match (map / gamemap command), send
+    // its stats while its players' entities are still there
+    TDM_ReportUnfinished("aborted");
+
     num_spawned_entities = 0;
     gi.FreeTags(TAG_LEVEL);
     memset(&level, 0, sizeof(level));

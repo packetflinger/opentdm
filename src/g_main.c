@@ -19,6 +19,7 @@
  */
 
 #include "g_local.h"
+#include "g_tdm.h"
 
 game_locals_t game;
 level_locals_t level;
@@ -190,6 +191,12 @@ char* TDM_MakeServerDemoName(void);
  */
 void ShutdownGame(void) {
     gi.dprintf("==== ShutdownGame ====\n");
+
+    // quit or killserver during a match: send its stats, and give the request
+    // a moment to finish before the game is unloaded
+    TDM_ReportUnfinished("shutdown");
+    HTTP_WaitForRequests(5);
+
     gi.cvar_forceset("g_features", "0");
     gi.FreeTags(TAG_LEVEL);
     gi.FreeTags(TAG_GAME);
