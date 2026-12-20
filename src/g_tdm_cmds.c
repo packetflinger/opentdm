@@ -364,6 +364,7 @@ void TDM_Changemap_f(edict_t *ent) {
     // checkmap checks length
     strcpy(level.nextmap, mapname);
     gi.bprintf(PRINT_HIGH, "New map: %s\n", mapname);
+    TDM_ReportUnfinished("aborted");
     EndDMLevel();
 }
 
@@ -448,7 +449,7 @@ void TDM_Break_f(edict_t *ent) {
     }
     gi.bprintf(PRINT_HIGH, "%s has ended the match.\n",
             ent->client->pers.netname);
-    TDM_EndMatch();
+    TDM_AbortMatch();
 }
 
 /**
@@ -507,6 +508,7 @@ void TDM_Kickban_f(edict_t *ent) {
         if ((vote.flags & VOTE_KICK) && vote.victim == victim) {
             TDM_RemoveVote();
         }
+        TDM_LeavingMatch(victim, "kick");
         SVCmd_AddIP_f(ent, IP(&victim->client->pers.address), 60);
         gi.AddCommandString(va("kick %d\n", (int) (victim - g_edicts - 1)));
     }
@@ -1274,6 +1276,7 @@ void TDM_PickPlayer_f(edict_t *ent) {
 
         victim->client->pers.team = team;
         JoinedTeam(victim, false, false);
+        TDM_JoinedMatch(victim, ent);
     }
 }
 
@@ -1281,6 +1284,8 @@ void TDM_PickPlayer_f(edict_t *ent) {
  * Accept an invite.
  */
 void TDM_Accept_f(edict_t *ent) {
+    edict_t *inviter;
+
     if (!ent->client->resp.last_invited_by) {
         gi.cprintf(ent, PRINT_HIGH, "No invite to accept!\n");
         return;
@@ -1315,14 +1320,17 @@ void TDM_Accept_f(edict_t *ent) {
         return;
     }
 
+    inviter = ent->client->resp.last_invited_by;
+
     if (ent->client->pers.team) {
+        TDM_LeavingMatch(ent, "switched");
         TDM_LeftTeam(ent, true);
     }
 
-    ent->client->pers.team =
-            ent->client->resp.last_invited_by->client->pers.team;
+    ent->client->pers.team = inviter->client->pers.team;
 
     JoinedTeam(ent, false, true);
+    TDM_JoinedMatch(ent, inviter);
 }
 
 /**
@@ -1497,6 +1505,7 @@ void TDM_KickPlayer_f(edict_t *ent) {
                 "You were removed from team '%s' by %s.\n",
                 teaminfo[victim->client->pers.team].name,
                 ent->client->pers.netname);
+        TDM_LeavingMatch(victim, "removed");
         ToggleChaseCam(victim);
     }
 }
@@ -1656,6 +1665,7 @@ void TDM_Kick_f(edict_t *ent) {
         if ((vote.flags & VOTE_KICK) && vote.victim == victim) {
             TDM_RemoveVote();
         }
+        TDM_LeavingMatch(victim, "kick");
         gi.AddCommandString(va("kick %d\n", (int) (victim - g_edicts - 1)));
     }
 }

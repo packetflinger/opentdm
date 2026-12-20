@@ -199,7 +199,8 @@ Both endpoints are at `/stats`.
 ### POST /stats
 
 Stores one match. The game server sends this automatically when the match
-ends. statsrv records when it received the match (`received`) and the address
+ends, also when it stops early (restart, map change, shutdown) with the
+stats so far. statsrv records when it received the match (`received`) and the address
 it came from (`source`).
 
 ```sh
@@ -257,6 +258,12 @@ curl 'http://localhost:47910/stats?since=2026-10-01&token=readme'
       "home_score": 10,
       "away_team": "B",
       "away_score": 5,
+      "status": "completed",
+      "winner": "home",
+      "mode": 0,
+      "timelimit": 10,
+      "home_lineup": 2,
+      "away_lineup": 2,
       "players": [
         {
           "name": "player",
@@ -264,6 +271,12 @@ curl 'http://localhost:47910/stats?since=2026-10-01&token=readme'
           "team": "home",
           "ping": 45,
           "kills": 10,
+          "started": true,
+          "finished": true,
+          "played_secs": 600,
+          "left_by": null,
+          "picked_by": null,
+          "quad_kills": 2,
           "...": "...",
           "items": [
             {"name": "Railgun", "classname": "weapon_railgun", "accuracy": 55.5, "...": "..."}
@@ -284,11 +297,36 @@ matches at exactly that time, so skip any `id` you already have.
 
 `schema.sql` defines four tables:
 
-- `matches`: one row per match.
+- `matches`: one row per match. `status` says how it ended: `completed`,
+  `forfeit` (a team left), `canceled` (both teams left), `aborted` (a vote
+  or an admin ended it, or the map, mode or settings changed during it),
+  `restarted` (a vote restarted it) or `shutdown` (the server quit during
+  it). `winner` is the team the game announced: `home`, `away`, `tie`, or
+  `none` when it announced none (a canceled match, or one stopped by a
+  restart, a map, mode or settings change, or a shutdown). A match aborted
+  by a vote or an admin still has the team that was ahead as its winner.
+  Both are NULL for matches stored before game servers sent them. `mode` is
+  `g_gamemode` (0 TDM, 1 ITDM, 2 1v1), `timelimit` is in minutes,
+  `home_lineup` and `away_lineup` are the players per team when the match
+  started.
 - `players`: each player in a match. `ping` is 0 for matches stored before
-  game servers sent it.
+  game servers sent it. `started`: in the match from its start (0: joined
+  later, e.g. an invited sub). `finished`: still on their team at the end.
+  `played_secs`: time on their team while the match was played, timeouts
+  not counted. `left_by`: how they last left their team during the match,
+  NULL if they were on it at the end: `disconnect`, `kick` (kicked off the
+  server), `spectate`, `removed` (a captain's or admin's kickplayer) or
+  `switched` (accepted an invite to the other team). Someone who comes back with their joincode has it cleared.
+  `picked_by`: the `stats_id` of the captain or admin who picked or invited
+  them during the match, NULL if nobody did. `quad_*` and `pent_*`: kills, deaths and damage with the quad
+  or the pent, as in the game's stats. These are NULL for matches stored
+  before game servers sent them, like the four new `matches` columns.
 - `player_items`: each player's weapon and item stats.
 - `spectators`: who was watching.
+
+[SCENARIOS.md](SCENARIOS.md) goes through every way a match ends and a player
+leaves or joins it, what is stored in each case, and how to count wins and
+matches played (a player can have two rows in one match).
 
 Times are stored in UTC as `YYYY-MM-DDTHH:MM:SSZ`, so they sort correctly as
 text. You can query the database directly with `sqlite3`:

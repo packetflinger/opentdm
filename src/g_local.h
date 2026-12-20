@@ -1122,6 +1122,20 @@ struct teamplayer_s {
     unsigned       deaths;
     unsigned       telefrags;
 
+    // in the match from the start (false: joined later, e.g. an invited sub)
+    qboolean       started;
+
+    // frames on their team while the match was played (not in a timeout)
+    unsigned       played_frames;
+
+    // how they last left their team during the match, NULL while on it:
+    // disconnect, kick, spectate, removed or switched
+    const char     *left_by;
+
+    // stats_id of the captain or admin who picked or invited them during
+    // the match, empty if they didn't need one
+    char           picked_by[MAX_INFO_VALUE];
+
     // individual weapons
     unsigned       shots_fired[TDMG_MAX];
     unsigned       shots_hit[TDMG_MAX];
@@ -1164,7 +1178,10 @@ struct teamplayer_s {
 struct matchinfo_s {
     int             game_mode;
     int             timelimit;
-    int             winning_team;
+    int             winning_team;   // -1: stopped, none announced
+    // how the match ended, for the stats: completed, forfeit, canceled,
+    // aborted, restarted or shutdown
+    const char      *status;
     int             scores[MAX_TEAMS];
     char            mapname[MAX_QPATH];
     char            scoreboard_string[1400];
@@ -1177,6 +1194,7 @@ struct matchinfo_s {
     int             num_teamplayers;
     qboolean        is1v1;
     int             max_players_per_team;
+    int             lineup[MAX_TEAMS];  // players per team at match start
 };
 
 extern matchinfo_t	current_matchinfo;

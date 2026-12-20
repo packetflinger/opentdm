@@ -46,6 +46,7 @@ void TDM_AddPlayerToMatchinfo(edict_t *ent) {
     //setup this client
     TDM_SetupTeamInfoForPlayer(ent,
             new_teamplayers + current_matchinfo.num_teamplayers);
+    new_teamplayers[current_matchinfo.num_teamplayers].started = false;
 
     //fix up pointers on existing clients and other things that reference teamplayers. NASTY!
     for (i = 0; i < current_matchinfo.num_teamplayers; i++) {
@@ -111,6 +112,10 @@ void JoinedTeam(edict_t *ent, qboolean reconnected, qboolean notify) {
                             != ent->client->pers.team)) {
         TDM_AddPlayerToMatchinfo(ent);
     }
+
+    // back on a team during the match (TDM_JoinedMatch again with the picker
+    // if someone picked or invited them)
+    TDM_JoinedMatch(ent, NULL);
 
     // set skin for new player
     gi.configstring(CS_PLAYERSKINS + (ent - g_edicts) - 1,
@@ -282,6 +287,7 @@ void JoinTeam2(edict_t *ent) {
  */
 void ToggleChaseCam(edict_t *ent) {
     if (ent->client->pers.team) {
+        TDM_LeavingMatch(ent, "spectate");
         TDM_LeftTeam(ent, true);
         TDM_TeamsChanged();
         TDM_ResetTeamSkinsForSpecs(ent);
@@ -446,6 +452,9 @@ qboolean TDM_ProcessJoinCode(edict_t *ent, unsigned value) {
     ent->client->resp.teamplayerinfo = t;
     t->client = ent;
 
+    // back on their place: JoinedTeam couldn't see it yet, the link was gone
+    TDM_JoinedMatch(ent, NULL);
+
     // no linkentity, we are called as part of PutClientInServer, linking here
     // would telefrag ourselves!
     gi.unlinkentity(ent);
@@ -464,6 +473,8 @@ void TDM_Disconnected(edict_t *ent) {
             && level.tdm_timeout_caller->client == ent) {
         removeTimeout = true;
     }
+
+    TDM_LeavingMatch(ent, "disconnect");
 
     // we remove this up here so TDM_LeftTeam doesn't try to resume if we
     // become implicit timeout caller

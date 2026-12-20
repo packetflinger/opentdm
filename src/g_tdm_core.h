@@ -22,6 +22,7 @@ void TDM_BeginMatch(void);
 qboolean TDM_Checkmap(edict_t *ent, const char *mapname);
 qboolean TDM_CheckMapExists(const char *mapname);
 void TDM_CheckMatchStart(void);
+void TDM_AbortMatch(void);
 void TDM_CheckTimes(void);
 edict_t* TDM_ClosestTeammate(edict_t *ent);
 void TDM_CreateMaplist(void);
@@ -46,6 +47,7 @@ qboolean TDM_ProcessText(char *buff, int len,
         qboolean (*func)(char*, int, void*), void *param);
 void TDM_RandomizeTeams(void);
 void TDM_RecordMVD(void);
+void TDM_ReportUnfinished(const char *status);
 void TDM_ResetGameState(void);
 void TDM_ResetLevel(void);
 void TDM_ResetTeamSkinsForSpecs(edict_t *spec);

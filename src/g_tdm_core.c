@@ -1220,13 +1220,14 @@ void TDM_BeginIntermission(void) {
 }
 
 /**
- * A match has ended through some means.
- * Overtime / SD is handled in CheckTimes.
+ * The running match is over. aborted: ended by a vote or an admin, not played
+ * out. Only the stats tell it apart, the result is announced the same way.
  */
-void TDM_EndMatch(void) {
+static void TDM_FinishMatch(qboolean aborted) {
     qboolean forfeit;
     int winner, loser;
     edict_t *ent;
+    const char *status;
 
     //cancel any mid-game vote (restart, etc)
     TDM_RemoveVote();
@@ -1248,19 +1249,23 @@ void TDM_EndMatch(void) {
     winner = 0;
     loser = 0;
     forfeit = false;
+    status = "completed";
 
     if (teaminfo[TEAM_A].players == 0 && teaminfo[TEAM_B].players == 0) {
         winner = TEAM_SPEC;
         loser = TEAM_SPEC;
+        status = "canceled";
         gi.bprintf(PRINT_HIGH, "Match canceled, no players remaining.\n");
     } else if (teaminfo[TEAM_A].players == 0) {
         winner = TEAM_B;
         loser = TEAM_A;
         forfeit = true;
+        status = "forfeit";
     } else if (teaminfo[TEAM_B].players == 0) {
         winner = TEAM_A;
         loser = TEAM_B;
         forfeit = true;
+        status = "forfeit";
     } else if (teaminfo[TEAM_A].score > teaminfo[TEAM_B].score) {
         winner = TEAM_A;
         loser = TEAM_B;
@@ -1286,12 +1291,53 @@ void TDM_EndMatch(void) {
     }
 
     current_matchinfo.winning_team = winner;
+    current_matchinfo.status = aborted ? "aborted" : status;
 
     level.timeout_end_framenum = 0;
     level.match_resume_framenum = 0;
     level.match_end_framenum = 0;
 
     TDM_BeginIntermission();
+}
+
+/**
+ * A match is running: playing, a timeout, overtime or sudden death.
+ */
+static qboolean TDM_MatchInProgress(void) {
+    return tdm_match_status >= MM_PLAYING && tdm_match_status < MM_SCOREBOARD;
+}
+
+/**
+ * The running match stops without an end (restart, map or mode change, the
+ * server shutting down): send its stats so far with this status. Nothing is
+ * announced, so it has no winner. Does nothing if no match is running.
+ */
+void TDM_ReportUnfinished(const char *status) {
+    if (!TDM_MatchInProgress()) {
+        return;
+    }
+
+    current_matchinfo.winning_team = -1;
+    current_matchinfo.status = status;
+    TDM_SendMatchStats();
+
+    // it's over, don't send it again
+    tdm_match_status = MM_SCOREBOARD;
+}
+
+/**
+ * A match has ended through some means.
+ * Overtime / SD is handled in CheckTimes.
+ */
+void TDM_EndMatch(void) {
+    TDM_FinishMatch(false);
+}
+
+/**
+ * A vote or an admin ended the match before it was played out.
+ */
+void TDM_AbortMatch(void) {
+    TDM_FinishMatch(true);
 }
 
 /**
@@ -1422,6 +1468,22 @@ void TDM_UpdateServerInfo(void) {
 void TDM_CheckTimes(void) {
     edict_t *ent;
     int vote_yes, vote_no;
+
+    // count how long each player has been on their team during play
+    if ((tdm_match_status == MM_PLAYING || tdm_match_status == MM_OVERTIME
+            || tdm_match_status == MM_SUDDEN_DEATH)
+            && current_matchinfo.teamplayers) {
+        int i;
+        teamplayer_t *tp;
+
+        for (i = 0; i < current_matchinfo.num_teamplayers; i++) {
+            tp = &current_matchinfo.teamplayers[i];
+            if (tp->client && tp->client->inuse
+                    && tp->client->client->pers.team == tp->team) {
+                tp->played_frames++;
+            }
+        }
+    }
 
     if (tdm_match_status < MM_PLAYING && level.match_start_framenum) {
         int remaining;
@@ -2473,6 +2535,9 @@ void TDM_DeleteMVD(char *name) {
  */
 void TDM_ResetGameState(void) {
     edict_t *ent;
+
+    // a mode or config change while a match is running
+    TDM_ReportUnfinished("aborted");
 
     level.tdm_pseudo_1v1mode = false;
     level.match_start_framenum = 0;
