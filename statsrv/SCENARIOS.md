@@ -127,7 +127,15 @@ status=aborted  winner=none  map=q2dm1
 ```
 
 Players can't vote for a new map, mode or config during a match, only during
-warmup, so this needs an admin or the server console.
+warmup, so this needs an admin or the server console. Admins can't vote for
+them during a match either. During a match the only votes allowed are
+`timelimit`, `restart`, `kick` and `abort`. None are allowed during the
+countdown or on the scoreboard after the match.
+
+Players who want another map have to do it in two steps: `vote abort`, then
+`vote map` in the warmup that follows. That match is stored as
+[aborted by a vote](#aborted-by-a-vote-or-an-admin), with the team that was
+ahead as its `winner`, not as aborted by a map change.
 
 ### restarted
 
