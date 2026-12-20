@@ -324,6 +324,10 @@ matches at exactly that time, so skip any `id` you already have.
 - `player_items`: each player's weapon and item stats.
 - `spectators`: who was watching.
 
+[SCENARIOS.md](SCENARIOS.md) goes through every way a match ends and a player
+leaves or joins it, what is stored in each case, and how to count wins and
+matches played (a player can have two rows in one match).
+
 Times are stored in UTC as `YYYY-MM-DDTHH:MM:SSZ`, so they sort correctly as
 text. You can query the database directly with `sqlite3`:
 
